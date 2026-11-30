@@ -185,6 +185,47 @@ config_setting(
     },
 )
 
+# Which sanitizer is active for this build, if any. This can't be read back
+# off of '--features=asan'/'--features=tsan' from within a tool reached via
+# the native '--run_under' flag (e.g. the sanitizer_wrapper itself): Bazel
+# transitions '--run_under' tool dependencies to a configuration with
+# sanitizer coverage features force-disabled (features=[-asan]) regardless
+# of the wrapped test's own features, precisely so the wrapper isn't itself
+# built as if it needed instrumenting. So configs that enable a sanitizer
+# must also set this flag explicitly (e.g. 'build:asan
+# --@rules_ml_toolchain//common:active_sanitizer=asan'); it's a plain
+# build_setting, not tied to the cc toolchain, so it isn't subject to that
+# transition and reads the same in the test and in its --run_under tool.
+string_flag(
+    name = "active_sanitizer",
+    build_setting_default = "none",
+    values = [
+        "none",
+        "asan",
+        "tsan",
+    ],
+)
+
+# Matches a dynamically-linked ASan build specifically (as opposed to tsan,
+# or asan linked statically). Used by the sanitizer_wrapper to decide which
+# single sanitizer runtime .so, if any, it should LD_PRELOAD.
+config_setting(
+    name = "is_dynamic_asan",
+    flag_values = {
+        ":dynamic_sanitizer_runtime": "True",
+        ":active_sanitizer": "asan",
+    },
+)
+
+# Same as ":is_dynamic_asan", for tsan.
+config_setting(
+    name = "is_dynamic_tsan",
+    flag_values = {
+        ":dynamic_sanitizer_runtime": "True",
+        ":active_sanitizer": "tsan",
+    },
+)
+
 #######################################################
 # Enable CUDA support flags
 #
