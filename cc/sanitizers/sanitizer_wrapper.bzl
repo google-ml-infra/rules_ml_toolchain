@@ -88,8 +88,12 @@ def sanitizer_wrapper(
     # malloc/thread interceptors).
     symbolizer_label = Label(llvm_symbolizer)
     sanitizer_rt = list(extra_sanitizer_rt) + select({
-        "//common:is_dynamic_asan": [symbolizer_label.same_package_label("rt_asan")],
-        "//common:is_dynamic_tsan": [symbolizer_label.same_package_label("rt_tsan")],
+        # Label(), not a bare "//common:..." string: this select() is built
+        # inside a macro, so a bare string would resolve relative to the
+        # caller's package (e.g. a downstream repo like XLA, which has no
+        # //common package of its own) instead of this .bzl file's own repo.
+        Label("//common:is_dynamic_asan"): [symbolizer_label.same_package_label("rt_asan")],
+        Label("//common:is_dynamic_tsan"): [symbolizer_label.same_package_label("rt_tsan")],
         "//conditions:default": [],
     })
 
@@ -122,7 +126,7 @@ def sanitizer_wrapper(
 
     data_deps = [llvm_symbolizer] + ignore_lists + sanitizer_rt
     if run_under:
-        data_deps.append(run_under)
+        data_deps = data_deps + [run_under]
     if data:
         data_deps = data_deps + data
     if additional_data:
