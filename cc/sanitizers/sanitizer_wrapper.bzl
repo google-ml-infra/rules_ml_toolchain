@@ -40,7 +40,22 @@ def sanitizer_wrapper(
             package as this label, via its ":rt_asan"/":rt_tsan" sibling
             targets -- every toolchain distro repo in this project exposes
             those cc_toolchain_import targets next to its llvm-symbolizer
-            binary, already correctly populated for that version.
+            binary, already correctly populated for that version. Exactly
+            one of those two is pulled in -- via
+            "//common:is_dynamic_asan"/"//common:is_dynamic_tsan", which
+            match '--@rules_ml_toolchain//common:dynamic_sanitizer_runtime'
+            together with '--@rules_ml_toolchain//common:active_sanitizer'
+            (set by the 'asan'/'tsan' configs alongside
+            '--features=asan'/'--features=tsan' -- a separate flag is needed
+            because Bazel resolves a '--run_under' tool, i.e. this wrapper
+            itself, in a configuration with sanitizer coverage features
+            force-disabled regardless of the wrapped test's own features) --
+            and neither is pulled in for a static-runtime build. The wrapper
+            LD_PRELOADs that single runtime so it is
+            guaranteed to be the first shared object loaded into the
+            process, even when the actual executable (e.g. a Python
+            interpreter) is uninstrumented and only later dlopen()s an
+            instrumented extension module.
         asan_options: ASAN_OPTIONS string
         tsan_options: TSAN_OPTIONS string
         asan_ignore_list: Optional ASAN ignore list file
@@ -65,11 +80,22 @@ def sanitizer_wrapper(
     # binary, already correctly populated with that version's dynamic
     # sanitizer runtimes -- derive them automatically instead of asking every
     # caller to wire up a runtime location by hand.
+    #
+    # Only the runtime matching the sanitizer actually enabled for this build
+    # is included, and only when it's linked dynamically -- a static-runtime
+    # build has nothing to preload, and asan's and tsan's runtimes can't both
+    # be loaded into the same process (each installs its own, incompatible
+    # malloc/thread interceptors).
     symbolizer_label = Label(llvm_symbolizer)
-    sanitizer_rt = list(extra_sanitizer_rt) + [
-        symbolizer_label.same_package_label("rt_asan"),
-        symbolizer_label.same_package_label("rt_tsan"),
-    ]
+    sanitizer_rt = list(extra_sanitizer_rt) + select({
+        # Label(), not a bare "//common:..." string: this select() is built
+        # inside a macro, so a bare string would resolve relative to the
+        # caller's package (e.g. a downstream repo like XLA, which has no
+        # //common package of its own) instead of this .bzl file's own repo.
+        Label("//common:is_dynamic_asan"): [symbolizer_label.same_package_label("rt_asan")],
+        Label("//common:is_dynamic_tsan"): [symbolizer_label.same_package_label("rt_tsan")],
+        "//conditions:default": [],
+    })
 
     # Generate wrapper script (always tag as manual so wildcard builds like
     # //build_tools/... do not build the internal helper and pull Linux LLVM
@@ -100,7 +126,7 @@ def sanitizer_wrapper(
 
     data_deps = [llvm_symbolizer] + ignore_lists + sanitizer_rt
     if run_under:
-        data_deps.append(run_under)
+        data_deps = data_deps + [run_under]
     if data:
         data_deps = data_deps + data
     if additional_data:
@@ -143,17 +169,26 @@ def _sanitizer_wrapper_script_impl(ctx):
         tsan_opts.append('suppressions="${wrapper_runfiles}/' + get_runfiles_path(ctx.file.tsan_ignore_list) + '"')
 
     # Dynamic sanitizer builds need libclang_rt.{asan,tsan,...}.so on the
-    # loader path. Resolve it here (analysis time) rather than searching
-    # runfiles at run time, so the result is deterministic: the first
-    # sanitizer_rt target (in BUILD-declared order) that carries a matching
-    # runtime wins. This lets callers put a vendor-specific sanitizer runtime
-    # (e.g. one matching an ASan-instrumented SDK build) ahead of the
-    # automatically derived toolchain default.
+    # loader path, and also want to LD_PRELOAD it so it's unconditionally the
+    # first shared object loaded into the process (not just reachable via
+    # LD_LIBRARY_PATH when something asks for it -- too late for e.g. a
+    # non-instrumented host process, like the Python interpreter, that only
+    # later dlopen()s an instrumented extension module). `sanitizer_rt`
+    # already contains at most one such runtime: the select() in the
+    # `sanitizer_wrapper` macro only includes it when the runtime is linked
+    # dynamically, and picks asan's or tsan's based on which one is actually
+    # enabled for this build -- never both, since loading both into one
+    # process installs conflicting malloc/thread interceptors. So resolving
+    # it here is just "find the one sanitizer runtime file, if any", with no
+    # extra logic needed to pick between asan and tsan.
+    sanitizer_lib_path = ""
     sanitizer_lib_dir = ""
     for f in ctx.files.sanitizer_rt:
         if f.basename.startswith("libclang_rt.") and f.basename.endswith(".so") and "-" not in f.basename:
-            sanitizer_lib_dir = "/".join(get_runfiles_path(f).split("/")[:-1])
+            sanitizer_lib_path = get_runfiles_path(f)
+            sanitizer_lib_dir = "/".join(sanitizer_lib_path.split("/")[:-1])
             break
+    preload_lib = sanitizer_lib_path
 
     # Build exec command
     if ctx.attr.run_under:
@@ -180,6 +215,7 @@ def _sanitizer_wrapper_script_impl(ctx):
             "{TSAN_BASE_OPTIONS}": ":".join(tsan_opts),
             "{RUN_UNDER_EXEC}": exec_cmd,
             "{SANITIZER_LIB_DIR}": sanitizer_lib_dir,
+            "{PRELOAD_LIB}": preload_lib,
         },
         is_executable = True,
     )

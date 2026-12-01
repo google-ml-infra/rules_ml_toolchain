@@ -71,3 +71,27 @@ jobs:
 
       - name: "Bzlmod. TSan Clang 18, Glibc 2.27 | Testing..."
         run: bazel test --cxxopt="-std=c++17" --color=yes --config=tsan --config=tsan_test --config=bzlmod //cc/sanitizers/tests:tsan_test
+
+      - name: "sanitizer_wrapper LD_PRELOAD, static ASan | Testing..."
+        run: |
+          bazel test --cxxopt="-std=c++17" --color=yes --config=asan \
+            --test_env=EXPECT_SANITIZER=asan --test_env=EXPECT_DYNAMIC=0 \
+            //cc/sanitizers/tests:preload_test
+
+      - name: "sanitizer_wrapper LD_PRELOAD, dynamic ASan | Testing..."
+        run: |
+          bazel test --cxxopt="-std=c++17" --color=yes --config=asan_dynamic \
+            --test_env=EXPECT_SANITIZER=asan --test_env=EXPECT_DYNAMIC=1 \
+            //cc/sanitizers/tests:preload_test
+
+      - name: "sanitizer_wrapper LD_PRELOAD, static TSan | Testing..."
+        run: |
+          bazel test --cxxopt="-std=c++17" --color=yes --config=tsan --config=tsan_test \
+            --test_env=EXPECT_SANITIZER=tsan --test_env=EXPECT_DYNAMIC=0 \
+            //cc/sanitizers/tests:preload_test
+
+      - name: "sanitizer_wrapper LD_PRELOAD, dynamic TSan | Testing..."
+        run: |
+          bazel test --cxxopt="-std=c++17" --color=yes --config=tsan_dynamic --config=tsan_test \
+            --test_env=EXPECT_SANITIZER=tsan --test_env=EXPECT_DYNAMIC=1 \
+            //cc/sanitizers/tests:preload_test
