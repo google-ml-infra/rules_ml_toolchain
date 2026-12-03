@@ -348,4 +348,16 @@ external_include_paths_feature(
 libcxx_feature(
     name = "libc++",
     enabled = True,
+    static_libcxx = select({
+        "//common:is_static_libcxx": True,
+        "//conditions:default": False,
+    }),
+)
+
+# Enables Bazel's cc_toolchain dynamic_runtime_lib/static_runtime_lib handling
+# so hermetic shared C++ runtimes (libc++_ml.so.1) are staged into _solib_*
+# runfiles and receive runtime library search directories automatically.
+cc_feature(
+    name = "static_link_cpp_runtimes",
+    enabled = True,
 )

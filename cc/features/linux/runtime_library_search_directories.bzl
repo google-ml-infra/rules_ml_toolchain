@@ -49,6 +49,10 @@ def _runtime_library_search_directories_impl(ctx):
         A feature() object that can be added to the toolchain's features list.
     """
     flag_sets = [
+        # Standard Linux glibc ld.so expands $ORIGIN (not $EXEC_ORIGIN, which
+        # Bazel's legacy feature uses when static_link_cpp_runtimes is enabled
+        # on cc_test targets). Always use $ORIGIN on Linux unless no_solib_rpaths
+        # is requested.
         flag_set(
             actions = [
                 ACTION_NAMES.cpp_link_executable,
@@ -64,15 +68,8 @@ def _runtime_library_search_directories_impl(ctx):
                     flag_groups = [
                         flag_group(
                             flags = [
-                                "-Wl,-rpath,$EXEC_ORIGIN/%{runtime_library_search_directories}",
-                            ],
-                            expand_if_true = "is_cc_test",
-                        ),
-                        flag_group(
-                            flags = [
                                 "-Wl,-rpath,$ORIGIN/%{runtime_library_search_directories}",
                             ],
-                            expand_if_false = "is_cc_test",
                         ),
                     ],
                     expand_if_available = "runtime_library_search_directories",
@@ -80,36 +77,7 @@ def _runtime_library_search_directories_impl(ctx):
             ],
             with_features = [
                 with_feature_set(
-                    features = ["static_link_cpp_runtimes"],
                     not_features = ["no_solib_rpaths"],
-                ),
-            ],
-        ),
-        flag_set(
-            actions = [
-                ACTION_NAMES.cpp_link_executable,
-                ACTION_NAMES.cpp_link_dynamic_library,
-                ACTION_NAMES.cpp_link_nodeps_dynamic_library,
-                ACTION_NAMES.lto_index_for_executable,
-                ACTION_NAMES.lto_index_for_dynamic_library,
-                ACTION_NAMES.lto_index_for_nodeps_dynamic_library,
-            ],
-            flag_groups = [
-                flag_group(
-                    iterate_over = "runtime_library_search_directories",
-                    flag_groups = [
-                        flag_group(
-                            flags = [
-                                "-Wl,-rpath,$ORIGIN/%{runtime_library_search_directories}",
-                            ],
-                        ),
-                    ],
-                    expand_if_available = "runtime_library_search_directories",
-                ),
-            ],
-            with_features = [
-                with_feature_set(
-                    not_features = ["static_link_cpp_runtimes", "no_solib_rpaths"],
                 ),
             ],
         ),
