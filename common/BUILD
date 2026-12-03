@@ -170,6 +170,21 @@ config_setting(
     },
 )
 
+config_setting(
+    name = "is_dynamic_libcxx",
+    flag_values = {
+        ":stdlib": "libc++",
+        ":static_libcxx": "False",
+    },
+)
+
+# Private ELF symbol version assigned to symbols in the relinked libc++_ml.so.1
+# when linking dynamically against libc++ (stdlib=libc++ and static_libcxx=false).
+string_flag(
+    name = "libcxx_symbol_version",
+    build_setting_default = "LIBCXX_PRIVATE_1",
+)
+
 # Controls whether the ASan/TSan sanitizer runtime is linked dynamically
 # (clang's `-shared-libsan`) instead of the default static link. Enable with
 # '--@rules_ml_toolchain//common:dynamic_sanitizer_runtime'.

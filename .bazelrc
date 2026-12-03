@@ -101,6 +101,14 @@ common:tsan_shared_py3.14 --repo_env=HERMETIC_PYTHON_PREFIX="cpython-3.14.x-tsan
 common:tsan_dynamic --config=tsan
 common:tsan_dynamic --@rules_ml_toolchain//common:dynamic_sanitizer_runtime=true
 
+# Dynamic libc++ linking against the private-versioned libc++_ml.so.1 runtime.
+# Uses libcxx_wrapper so linkstatic targets (py_test/py_binary loading static
+# C++ extensions, cc_binary, cc_test --dynamic_mode=off) locate libc++_ml.so.1
+# without per-target BUILD edits.
+build:libcxx_dynamic --@rules_ml_toolchain//common:stdlib=libc++
+build:libcxx_dynamic --@rules_ml_toolchain//common:static_libcxx=false
+build:libcxx_dynamic --run_under=//cc/libcxx:libcxx_wrapper
+
 # We need successfully finished tests to check that TSan works. Only for this purpose we add TSan options 'halt_on_error=1:exitcode=66'
 # Note: The symbolizer path is now automatically set by the sanitizer_wrapper
 common:tsan_test --config=tsan

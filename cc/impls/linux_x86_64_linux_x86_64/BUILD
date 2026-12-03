@@ -60,6 +60,7 @@ alias(
 alias(
     name = "std_libs",
     actual = select({
+        "//common:is_dynamic_libcxx": "//cc/libcxx:linux_x86_64_linux_x86_64",
         "//common:is_stdlib_libcxx": "@llvm_linux_x86_64//:std_libs",
         "//conditions:default": "@sysroot_linux_x86_64//:std_libs",
     }),
@@ -252,6 +253,13 @@ FEATURES_ESSENTIAL = [
         "//cc/features:libc++",
     ],
     "//conditions:default": [],
+}) + select({
+    "//common:is_dynamic_libcxx": [
+        "//cc/features:no_solib_rpaths",
+        "//cc/features:runtime_library_search_directories",
+        "//cc/features:static_link_cpp_runtimes",
+    ],
+    "//conditions:default": [],
 })
 
 cc_toolchain_config(
@@ -274,8 +282,16 @@ cc_toolchain_with_cppmap(
     ar_files = ":ar",
     compiler_files = ":compiler",
     dwp_files = ":all",
+    dynamic_runtime_lib = select({
+        "//common:is_dynamic_libcxx": "//cc/libcxx:linux_x86_64_linux_x86_64",
+        "//conditions:default": None,
+    }),
     linker_files = ":linker",
     objcopy_files = ":objcopy",
+    static_runtime_lib = select({
+        "//common:is_dynamic_libcxx": "//cc/libcxx:empty_runtime_libs",
+        "//conditions:default": None,
+    }),
     strip_files = ":strip",
     supports_param_files = 1,
     toolchain_config = ":config",

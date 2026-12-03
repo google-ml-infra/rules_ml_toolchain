@@ -299,60 +299,85 @@ external_include_paths_feature = rule(
 )
 
 def _libcxx_feature_impl(ctx):
-    flag_sets = [
-        # For executables (e.g., cudnn_test, cc_test, cc_binary):
-        # Hide all static C++ runtime archives from .dynsym so they never
-        # collide with prebuilt libstdc++.so.6 / libgcc_s.so.1 libraries (e.g., libcudnn_*.so.9).
-        flag_set(
-            actions = [
-                ACTION_NAMES.cpp_link_executable,
-                ACTION_NAMES.lto_index_for_executable,
-            ],
-            flag_groups = [
-                flag_group(
-                    flags = [
-                        "-stdlib=libc++",
-                        "-Wl,--exclude-libs,libc++.a:libc++abi.a:libunwind.a",
-                    ],
-                ),
-            ],
-        ),
-        # For transitively linked cc_library shared objects (e.g., _solib_*/lib*.so in dynamic cc_test):
-        # Hide static libc++abi.a and libunwind.a to avoid __cxa_* / _Unwind_* collisions with
-        # libstdc++.so.6 / libgcc_s.so.1, while keeping libc++.a (std::__1::*) visible so all DSOs
-        # coalesce onto a single shared std::__1 runtime instance.
-        flag_set(
-            actions = [
-                ACTION_NAMES.cpp_link_nodeps_dynamic_library,
-                ACTION_NAMES.lto_index_for_nodeps_dynamic_library,
-            ],
-            flag_groups = [
-                flag_group(
-                    flags = [
-                        "-stdlib=libc++",
-                        "-Wl,--exclude-libs,libc++abi.a:libunwind.a",
-                    ],
-                ),
-            ],
-        ),
-        # For shared libraries (e.g., libtensorflow_framework.so.2, _pywrap_*.so):
-        # Hide only stateless libunwind.a to avoid _Unwind_* collisions with libgcc_s.so.1,
-        # while keeping libc++.a and libc++abi.a together for cross-DSO C++ exception handling.
-        flag_set(
-            actions = [
-                ACTION_NAMES.cpp_link_dynamic_library,
-                ACTION_NAMES.lto_index_for_dynamic_library,
-            ],
-            flag_groups = [
-                flag_group(
-                    flags = [
-                        "-stdlib=libc++",
-                        "-Wl,--exclude-libs,libunwind.a",
-                    ],
-                ),
-            ],
-        ),
-    ]
+    if ctx.attr.static_libcxx or ctx.configuration.is_tool_configuration():
+        flag_sets = [
+            # For executables (e.g., cudnn_test, cc_test, cc_binary):
+            # Hide all static C++ runtime archives from .dynsym so they never
+            # collide with prebuilt libstdc++.so.6 libraries (e.g., libcudnn_*.so.9).
+            flag_set(
+                actions = [
+                    ACTION_NAMES.cpp_link_executable,
+                    ACTION_NAMES.lto_index_for_executable,
+                ],
+                flag_groups = [
+                    flag_group(
+                        flags = [
+                            "-stdlib=libc++",
+                            "-Wl,--exclude-libs,libc++.a:libc++abi.a",
+                        ],
+                    ),
+                ],
+            ),
+            # For transitively linked cc_library shared objects (e.g., _solib_*/lib*.so in dynamic cc_test):
+            # Hide static libc++abi.a to avoid __cxa_* collisions with
+            # libstdc++.so.6, while keeping libc++.a (std::__1::*) visible so all DSOs
+            # coalesce onto a single shared std::__1 runtime instance.
+            flag_set(
+                actions = [
+                    ACTION_NAMES.cpp_link_nodeps_dynamic_library,
+                    ACTION_NAMES.lto_index_for_nodeps_dynamic_library,
+                ],
+                flag_groups = [
+                    flag_group(
+                        flags = [
+                            "-stdlib=libc++",
+                            "-Wl,--exclude-libs,libc++abi.a",
+                        ],
+                    ),
+                ],
+            ),
+            # For shared libraries (e.g., libtensorflow_framework.so.2, _pywrap_*.so):
+            # Keep libc++.a and libc++abi.a together for cross-DSO C++ exception handling.
+            flag_set(
+                actions = [
+                    ACTION_NAMES.cpp_link_dynamic_library,
+                    ACTION_NAMES.lto_index_for_dynamic_library,
+                ],
+                flag_groups = [
+                    flag_group(
+                        flags = [
+                            "-stdlib=libc++",
+                        ],
+                    ),
+                ],
+            ),
+        ]
+    else:
+        # Dynamic libc++ links against the private-versioned combined shared
+        # library (libc++_ml.so.1), so static archive --exclude-libs flags do not apply.
+        # Include $ORIGIN in the rpath so linkstatic executables and shared
+        # libraries (e.g., Python extensions) automatically locate a co-located
+        # libc++_ml.so.1 without requiring per-target linkopts.
+        flag_sets = [
+            flag_set(
+                actions = [
+                    ACTION_NAMES.cpp_link_executable,
+                    ACTION_NAMES.cpp_link_dynamic_library,
+                    ACTION_NAMES.cpp_link_nodeps_dynamic_library,
+                    ACTION_NAMES.lto_index_for_executable,
+                    ACTION_NAMES.lto_index_for_dynamic_library,
+                    ACTION_NAMES.lto_index_for_nodeps_dynamic_library,
+                ],
+                flag_groups = [
+                    flag_group(
+                        flags = [
+                            "-stdlib=libc++",
+                            "-Wl,-rpath,$ORIGIN",
+                        ],
+                    ),
+                ],
+            ),
+        ]
 
     return [
         feature(
@@ -368,6 +393,7 @@ libcxx_feature = rule(
     _libcxx_feature_impl,
     attrs = {
         "enabled": attr.bool(default = False),
+        "static_libcxx": attr.bool(default = True),
         "provides": attr.string_list(),
         "requires": attr.string_list(),
         "implies": attr.label_list(),
