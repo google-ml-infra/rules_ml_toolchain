@@ -230,16 +230,9 @@ cc_toolchain_import(
 )
 
 cc_toolchain_import(
-    name = "libfortran_decimal",
-    static_library = "lib/libFortranDecimal.a",
-    visibility = ["//visibility:private"],
-)
-
-cc_toolchain_import(
     name = "fortran_libs",
     deps = [
         ":libfortran_runtime",
-        ":libfortran_decimal",
     ],
     visibility = ["//visibility:public"],
 )

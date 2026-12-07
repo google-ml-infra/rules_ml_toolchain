@@ -213,7 +213,6 @@ cc_toolchain_import(
     additional_libs = glob(
         [
             "lib/FortranRuntime*.lib",
-            "lib/FortranDecimal*.lib",
             "lib/clang/{clang_version}/lib/*/flang_rt.runtime.dynamic.lib".format(clang_version = CLANG_VERSION),
             "lib/clang/{clang_version}/lib/*/clang_rt.builtins-*.lib".format(clang_version = CLANG_VERSION),
         ],

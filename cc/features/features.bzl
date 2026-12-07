@@ -393,7 +393,6 @@ libcxx_feature = rule(
     _libcxx_feature_impl,
     attrs = {
         "enabled": attr.bool(default = False),
-        "static_libcxx": attr.bool(default = True),
         "provides": attr.string_list(),
         "requires": attr.string_list(),
         "implies": attr.label_list(),
