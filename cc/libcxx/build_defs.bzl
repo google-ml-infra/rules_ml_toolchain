@@ -25,7 +25,7 @@ load(
     "LinkingContextInfo",
 )
 
-DEFAULT_LIBCXX_SONAME = "libc++_ml.so.1"
+DEFAULT_LIBCXX_SONAME = "libc++_hermetic.so.1"
 
 def _is_ascii_letter(ch):
     return (ch >= "A" and ch <= "Z") or (ch >= "a" and ch <= "z")
@@ -68,7 +68,7 @@ def _unique_dirnames(files):
             dirs.append(f.dirname)
     return dirs
 
-def _versioned_libcxx_shared_impl(ctx):
+def _hermetic_libcxx_so_impl(ctx):
     symbol_version = ctx.attr.symbol_version[BuildSettingInfo].value
     _validate_symbol_version(symbol_version)
 
@@ -105,7 +105,7 @@ def _versioned_libcxx_shared_impl(ctx):
     # These wildcard patterns match every symbol except Itanium ABI replaceable
     # global operator new / operator delete overloads (_Znw*, _Zna*, _Zdl*, _Zda*),
     # preserving ASan/TSan and custom allocator interposition.
-    version_script = ctx.actions.declare_file(ctx.label.name + "/libc++_ml.lds")
+    version_script = ctx.actions.declare_file(ctx.label.name + "/libc++_hermetic.lds")
     version_script_content = """# Auto-generated linker version script for {soname}.
 # Assigns private symbol version {version} to all exported symbols except
 # replaceable global operator new/delete overloads (_Znw*, _Zna*, _Zdl*, _Zda*),
@@ -218,7 +218,7 @@ def _versioned_libcxx_shared_impl(ctx):
     else:
         so_link = so_versioned
 
-    # Provide libc++.so and libc++abi.so symlinks alongside libc++_ml.so so any
+    # Provide libc++.so and libc++abi.so symlinks alongside libc++_hermetic.so so any
     # explicit -lc++ / -lc++abi (or Clang's -stdlib=libc++ driver injection when
     # -nodefaultlibs is disabled) resolves to the private-versioned shared library
     # and records DT_NEEDED: <soname>.
@@ -256,8 +256,8 @@ def _versioned_libcxx_shared_impl(ctx):
         toolchain_import_info,
     ]
 
-versioned_libcxx_shared = rule(
-    implementation = _versioned_libcxx_shared_impl,
+hermetic_libcxx_so = rule(
+    implementation = _hermetic_libcxx_so_impl,
     attrs = {
         "clangxx": attr.label(
             mandatory = True,
@@ -340,7 +340,7 @@ libcxx_shared_runtime = rule(
     implementation = _libcxx_shared_runtime_impl,
     toolchains = use_cpp_toolchain(),
     fragments = ["cpp"],
-    doc = """Exposes the active C++ toolchain's dynamic_runtime_lib (libc++_ml.so.1 when
+    doc = """Exposes the active C++ toolchain's dynamic_runtime_lib (libc++_hermetic.so.1 when
 linking dynamically against libc++, empty otherwise) for runtime data deps or packaging.
 """,
 )

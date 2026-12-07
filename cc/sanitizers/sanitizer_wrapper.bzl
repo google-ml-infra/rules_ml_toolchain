@@ -78,7 +78,7 @@ def sanitizer_wrapper(
     script_tags = list(tags) if tags else []
     if "manual" not in script_tags:
         script_tags.append("manual")
-    libcxx_rt = Label("//cc/libcxx:libc++_shared_for_wrapper")
+    libcxx_rt = Label("//cc/libcxx:libc++_hermetic_for_wrapper")
 
     _sanitizer_wrapper_script(
         name = script_name,

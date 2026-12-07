@@ -13,7 +13,7 @@
 # limitations under the License.
 # ==============================================================================
 
-load(":build_defs.bzl", "libcxx_shared_runtime", "versioned_libcxx_shared")
+load(":build_defs.bzl", "hermetic_libcxx_so", "libcxx_shared_runtime")
 load(":libcxx_wrapper.bzl", "libcxx_wrapper")
 
 package(default_visibility = ["//visibility:public"])
@@ -28,11 +28,11 @@ filegroup(
     srcs = [],
 )
 
-# Combined libc++ + libc++abi shared library (SONAME: libc++_ml.so.1) with a
+# Combined libc++ + libc++abi shared library (SONAME: libc++_hermetic.so.1) with a
 # private ELF symbol version controlled by //common:libcxx_symbol_version.
 # Tagged "manual" so wildcard builds on non-Linux hosts or mismatched exec
 # architectures do not fetch/execute incompatible LLVM toolchains.
-versioned_libcxx_shared(
+hermetic_libcxx_so(
     name = "linux_x86_64_linux_x86_64",
     clangxx = "@llvm_linux_x86_64//:clang++",
     distro_libs = "@llvm_linux_x86_64//:distro_libs",
@@ -53,7 +53,7 @@ versioned_libcxx_shared(
     ],
 )
 
-versioned_libcxx_shared(
+hermetic_libcxx_so(
     name = "linux_x86_64_linux_aarch64",
     clangxx = "@llvm_linux_x86_64//:clang++",
     distro_libs = "@llvm_linux_x86_64//:distro_libs",
@@ -74,7 +74,7 @@ versioned_libcxx_shared(
     ],
 )
 
-versioned_libcxx_shared(
+hermetic_libcxx_so(
     name = "linux_aarch64_linux_aarch64",
     clangxx = "@llvm_linux_aarch64//:clang++",
     distro_libs = "@llvm_linux_aarch64//:distro_libs",
@@ -95,7 +95,7 @@ versioned_libcxx_shared(
     ],
 )
 
-# Toolchain-resolved runtime file (libc++_ml.so.1 when linking dynamically
+# Toolchain-resolved runtime file (libc++_hermetic.so.1 when linking dynamically
 # against libc++, empty otherwise). Useful for packaging or data deps.
 libcxx_shared_runtime(
     name = "libc++_shared",
@@ -140,11 +140,11 @@ filegroup(
     tags = ["manual"],
 )
 
-# Resolves to libc++_ml.so.1 in both target and exec configurations (Bazel builds
+# Resolves to libc++_hermetic.so.1 in both target and exec configurations (Bazel builds
 # --run_under wrappers in the exec configuration, where cc_toolchain's
 # dynamic_runtime_lib is intentionally empty so exec tools stay static).
 alias(
-    name = "libc++_shared_for_wrapper",
+    name = "libc++_hermetic_for_wrapper",
     actual = select({
         ":is_linux_x86_64_dynamic_libcxx": ":linux_x86_64_shared_lib",
         ":is_linux_aarch64_dynamic_libcxx": ":linux_aarch64_shared_lib",
@@ -153,7 +153,7 @@ alias(
     tags = ["manual"],
 )
 
-# Default --run_under wrapper that adds libc++_ml.so.1's runfiles directory to
+# Default --run_under wrapper that adds libc++_hermetic.so.1's runfiles directory to
 # LD_LIBRARY_PATH so linkstatic targets (e.g. py_test/py_binary loading static
 # C++ extensions, cc_binary, cc_test --dynamic_mode=off) work without per-target
 # BUILD edits.

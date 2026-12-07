@@ -57,7 +57,7 @@ void operator delete(void* ptr, std::size_t) noexcept {
 #endif  // TEST_CUSTOM_NEW_INTERPOSITION
 
 int main() {
-  // 1. Cross-DSO C++ exception handling over shared libc++_ml.so.1.
+  // 1. Cross-DSO C++ exception handling over shared libc++_hermetic.so.1.
   bool caught = false;
   try {
     throw_runtime_error("cross-dso-error");

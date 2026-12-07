@@ -13,7 +13,7 @@
 # limitations under the License.
 # ==============================================================================
 
-"""Verifies ELF SONAME and private symbol versioning of libc++_ml.so.1 and consumers."""
+"""Verifies ELF SONAME and private symbol versioning of libc++_hermetic.so.1 and consumers."""
 
 import os
 import re
@@ -86,7 +86,7 @@ class LibcxxSymbolVersionTest(unittest.TestCase):
 
     def test_libcxx_shared_elf_metadata(self):
         needed, sonames, flags_1 = _dynamic_entries(self.libcxx_so)
-        self.assertEqual(sonames, ["libc++_ml.so.1"])
+        self.assertEqual(sonames, ["libc++_hermetic.so.1"])
         self.assertIn("libgcc_s.so.1", needed)
         self.assertIn("libc.so.6", needed)
         self.assertEqual(set(needed) & FORBIDDEN_NEEDED, set())
@@ -126,7 +126,7 @@ class LibcxxSymbolVersionTest(unittest.TestCase):
             self.assertRegex(
                 name,
                 OPERATOR_NEW_DELETE_RE,
-                f"Unexpected unversioned symbol exported by libc++_ml.so.1: {name}",
+                f"Unexpected unversioned symbol exported by libc++_hermetic.so.1: {name}",
             )
             self.assertEqual(bind, "WEAK", f"Expected WEAK binding for {name}")
             unversioned_names.add(name)
@@ -142,7 +142,7 @@ class LibcxxSymbolVersionTest(unittest.TestCase):
 
     def _assert_consumer(self, path, require_undef_new_delete=False):
         needed, _, _ = _dynamic_entries(path)
-        self.assertEqual(needed.count("libc++_ml.so.1"), 1, f"{path}: {needed}")
+        self.assertEqual(needed.count("libc++_hermetic.so.1"), 1, f"{path}: {needed}")
         self.assertEqual(set(needed) & FORBIDDEN_NEEDED, set())
 
         _, undefined = _dynsyms(path)

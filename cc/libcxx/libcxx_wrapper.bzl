@@ -13,7 +13,7 @@
 # limitations under the License.
 # ==============================================================================
 
-"""Macro to create a --run_under wrapper that exposes libc++_ml.so.1 via LD_LIBRARY_PATH."""
+"""Macro to create a --run_under wrapper that exposes libc++_hermetic.so.1 via LD_LIBRARY_PATH."""
 
 load("@rules_shell//shell:sh_binary.bzl", "sh_binary")
 
@@ -69,7 +69,7 @@ _libcxx_wrapper_script = rule(
     implementation = _libcxx_wrapper_script_impl,
     attrs = {
         "libcxx_rt": attr.label(
-            default = Label("//cc/libcxx:libc++_shared_for_wrapper"),
+            default = Label("//cc/libcxx:libc++_hermetic_for_wrapper"),
             allow_files = True,
         ),
         "run_under": attr.label(
@@ -90,7 +90,7 @@ def libcxx_wrapper(
         data = [],
         tags = ["manual"],
         visibility = None):
-    """Creates an sh_binary wrapper for --run_under that puts libc++_ml.so.1 on LD_LIBRARY_PATH.
+    """Creates an sh_binary wrapper for --run_under that puts libc++_hermetic.so.1 on LD_LIBRARY_PATH.
 
     When dynamic libc++ is disabled (e.g. libstdc++, static_libcxx=true, or non-Linux
     targets), the wrapper is a transparent no-op (`exec "$@"`).
@@ -108,7 +108,7 @@ def libcxx_wrapper(
     if "manual" not in script_tags:
         script_tags.append("manual")
 
-    libcxx_rt = Label("//cc/libcxx:libc++_shared_for_wrapper")
+    libcxx_rt = Label("//cc/libcxx:libc++_hermetic_for_wrapper")
 
     _libcxx_wrapper_script(
         name = script_name,
