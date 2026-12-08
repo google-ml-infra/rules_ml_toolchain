@@ -180,15 +180,17 @@ def _hermetic_libcxx_so_impl(ctx):
     # inside action sandboxes with linkstatic=True, where cc_toolchain's
     # dynamic_runtime_lib is not staged into runfiles or RPATH. Symlink only the
     # static archives into an isolated directory (without any .so files) so exec
-    # tools remain self-contained, while still exposing `shared_lib` lazily via
-    # OutputGroupInfo for --run_under wrappers built in the exec configuration.
+    # tools remain self-contained, while still exposing so_versioned lazily via
+    # DefaultInfo (gated behind the target-only static_link_cpp_runtimes feature)
+    # so libcxx_shared_runtime can resolve it via cc_toolchain even in the exec
+    # configuration (e.g. for --run_under wrappers during cross-compilation).
     if ctx.configuration.is_tool_configuration():
         exec_libcxx_a = ctx.actions.declare_file(ctx.label.name + "_exec/libc++.a")
         exec_libcxxabi_a = ctx.actions.declare_file(ctx.label.name + "_exec/libc++abi.a")
         ctx.actions.symlink(output = exec_libcxx_a, target_file = libcxx_a)
         ctx.actions.symlink(output = exec_libcxxabi_a, target_file = libcxxabi_a)
         return [
-            DefaultInfo(files = depset()),
+            DefaultInfo(files = depset([so_versioned])),
             OutputGroupInfo(
                 linker_files = depset([exec_libcxx_a, exec_libcxxabi_a]),
                 shared_lib = depset([so_versioned]),
@@ -326,6 +328,32 @@ def _libcxx_shared_runtime_impl(ctx):
         requested_features = ctx.features,
         unsupported_features = ctx.disabled_features,
     )
+    is_dynamic_libcxx = (
+        ctx.attr._stdlib[BuildSettingInfo].value == "libc++" and
+        not ctx.attr._static_libcxx[BuildSettingInfo].value
+    )
+    if (
+        is_dynamic_libcxx and
+        not cc_common.is_enabled(
+            feature_configuration = feature_configuration,
+            feature_name = "static_link_cpp_runtimes",
+        ) and
+        cc_common.is_enabled(
+            feature_configuration = feature_configuration,
+            feature_name = "libc++",
+        )
+    ):
+        # In exec/tool configurations (e.g. --run_under wrappers), hermetic
+        # toolchains keep static_link_cpp_runtimes disabled by default so exec
+        # tools remain statically linked. Explicitly request it only when our
+        # hermetic dynamic libc++ toolchain (which enables the "libc++" feature
+        # and sets dynamic_runtime_lib) is active.
+        feature_configuration = cc_common.configure_features(
+            ctx = ctx,
+            cc_toolchain = cc_toolchain,
+            requested_features = ctx.features + ["static_link_cpp_runtimes"],
+            unsupported_features = ctx.disabled_features,
+        )
     files = cc_toolchain.dynamic_runtime_lib(
         feature_configuration = feature_configuration,
     )
@@ -338,6 +366,16 @@ def _libcxx_shared_runtime_impl(ctx):
 
 libcxx_shared_runtime = rule(
     implementation = _libcxx_shared_runtime_impl,
+    attrs = {
+        "_stdlib": attr.label(
+            default = Label("//common:stdlib"),
+            providers = [BuildSettingInfo],
+        ),
+        "_static_libcxx": attr.label(
+            default = Label("//common:static_libcxx"),
+            providers = [BuildSettingInfo],
+        ),
+    },
     toolchains = use_cpp_toolchain(),
     fragments = ["cpp"],
     doc = """Exposes the active C++ toolchain's dynamic_runtime_lib (libc++_hermetic.so.1 when

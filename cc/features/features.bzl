@@ -400,3 +400,18 @@ libcxx_feature = rule(
     },
     provides = [FeatureInfo],
 )
+
+def _target_only_cc_feature_impl(ctx):
+    return [
+        feature(
+            name = ctx.label.name,
+            enabled = not ctx.configuration.is_tool_configuration(),
+        ),
+    ]
+
+target_only_cc_feature = rule(
+    _target_only_cc_feature_impl,
+    provides = [FeatureInfo],
+    doc = "C++ toolchain feature enabled by default in target configurations " +
+          "and defined (disabled by default) in exec/tool configurations.",
+)

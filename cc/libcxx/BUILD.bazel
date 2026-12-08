@@ -96,60 +96,17 @@ hermetic_libcxx_so(
 )
 
 # Toolchain-resolved runtime file (libc++_hermetic.so.1 when linking dynamically
-# against libc++, empty otherwise). Useful for packaging or data deps.
+# against libc++, empty otherwise). Resolves through cc_toolchain in both target
+# and exec configurations (e.g. --run_under wrappers), so cross-compilation and
+# RBE execution platforms always select the matching hermetic_libcxx_so target.
 libcxx_shared_runtime(
     name = "libc++_shared",
     tags = ["manual"],
 )
 
-config_setting(
-    name = "is_linux_x86_64_dynamic_libcxx",
-    constraint_values = [
-        "@platforms//cpu:x86_64",
-        "@platforms//os:linux",
-    ],
-    flag_values = {
-        "//common:stdlib": "libc++",
-        "//common:static_libcxx": "False",
-    },
-)
-
-config_setting(
-    name = "is_linux_aarch64_dynamic_libcxx",
-    constraint_values = [
-        "@platforms//cpu:aarch64",
-        "@platforms//os:linux",
-    ],
-    flag_values = {
-        "//common:stdlib": "libc++",
-        "//common:static_libcxx": "False",
-    },
-)
-
-filegroup(
-    name = "linux_x86_64_shared_lib",
-    srcs = [":linux_x86_64_linux_x86_64"],
-    output_group = "shared_lib",
-    tags = ["manual"],
-)
-
-filegroup(
-    name = "linux_aarch64_shared_lib",
-    srcs = [":linux_aarch64_linux_aarch64"],
-    output_group = "shared_lib",
-    tags = ["manual"],
-)
-
-# Resolves to libc++_hermetic.so.1 in both target and exec configurations (Bazel builds
-# --run_under wrappers in the exec configuration, where cc_toolchain's
-# dynamic_runtime_lib is intentionally empty so exec tools stay static).
 alias(
     name = "libc++_hermetic_for_wrapper",
-    actual = select({
-        ":is_linux_x86_64_dynamic_libcxx": ":linux_x86_64_shared_lib",
-        ":is_linux_aarch64_dynamic_libcxx": ":linux_aarch64_shared_lib",
-        "//conditions:default": ":empty_runtime_libs",
-    }),
+    actual = ":libc++_shared",
     tags = ["manual"],
 )
 
