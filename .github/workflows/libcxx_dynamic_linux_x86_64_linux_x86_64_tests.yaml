@@ -58,7 +58,9 @@ jobs:
         run: |
           bazel test --config=bzlmod \
             --config=libcxx_dynamic \
-            --cxxopt="-std=c++17" \
+            --cxxopt="-std=c++20" \
+            --repo_env=LLVM_VERSION=22 \
+            --repo_env=SYSROOT_DIST=linux_glibc_2_31 \
             --color=yes \
             --verbose_failures \
             --test_output=errors \
@@ -69,13 +71,17 @@ jobs:
         run: |
           bazel run --config=bzlmod \
             --config=libcxx_dynamic \
-            --cxxopt="-std=c++17" \
+            --cxxopt="-std=c++20" \
+            --repo_env=LLVM_VERSION=22 \
+            --repo_env=SYSROOT_DIST=linux_glibc_2_31 \
             --color=yes \
             --verbose_failures \
             //cc/tests/cpu:hello_world
           bazel run --config=bzlmod \
             --config=libcxx_dynamic \
-            --cxxopt="-std=c++17" \
+            --cxxopt="-std=c++20" \
+            --repo_env=LLVM_VERSION=22 \
+            --repo_env=SYSROOT_DIST=linux_glibc_2_31 \
             --color=yes \
             --verbose_failures \
             //cc/tests/cpu:protoclient_tool
@@ -85,7 +91,9 @@ jobs:
           bazel test --config=bzlmod \
             --config=libcxx_dynamic \
             --dynamic_mode=off \
-            --cxxopt="-std=c++17" \
+            --cxxopt="-std=c++20" \
+            --repo_env=LLVM_VERSION=22 \
+            --repo_env=SYSROOT_DIST=linux_glibc_2_31 \
             --color=yes \
             --verbose_failures \
             --test_output=errors \
@@ -98,7 +106,9 @@ jobs:
           bazel test --config=bzlmod \
             --config=libcxx_dynamic \
             --linkopt=-Wl,--disable-new-dtags \
-            --cxxopt="-std=c++17" \
+            --cxxopt="-std=c++20" \
+            --repo_env=LLVM_VERSION=22 \
+            --repo_env=SYSROOT_DIST=linux_glibc_2_31 \
             --color=yes \
             --verbose_failures \
             --test_output=errors \
@@ -108,7 +118,9 @@ jobs:
         run: |
           bazel test --config=bzlmod \
             --config=libcxx_dynamic \
-            --cxxopt="-std=c++17" \
+            --cxxopt="-std=c++20" \
+            --repo_env=LLVM_VERSION=22 \
+            --repo_env=SYSROOT_DIST=linux_glibc_2_31 \
             --@rules_ml_toolchain//common:libcxx_symbol_version=MY_CUSTOM_LIBCXX_3 \
             --color=yes \
             --verbose_failures \
@@ -119,9 +131,12 @@ jobs:
       - name: "Bzlmod. Dynamic libc++ (ASan + --dynamic_mode=off) | Testing..."
         run: |
           bazel test --config=bzlmod \
+            --config=libcxx_dynamic \
             --config=asan \
             --dynamic_mode=off \
-            --cxxopt="-std=c++17" \
+            --cxxopt="-std=c++20" \
+            --repo_env=LLVM_VERSION=22 \
+            --repo_env=SYSROOT_DIST=linux_glibc_2_31 \
             --@rules_ml_toolchain//common:stdlib=libc++ \
             --@rules_ml_toolchain//common:static_libcxx=false \
             --color=yes \
@@ -133,7 +148,10 @@ jobs:
       - name: "Bzlmod. libcxx_wrapper no-op under default libstdc++ | Testing..."
         run: |
           bazel test --config=bzlmod \
-            --cxxopt="-std=c++17" \
+            --config=libcxx_dynamic \
+            --cxxopt="-std=c++20" \
+            --repo_env=LLVM_VERSION=22 \
+            --repo_env=SYSROOT_DIST=linux_glibc_2_31 \
             --run_under=//cc/libcxx:libcxx_wrapper \
             --color=yes \
             --verbose_failures \
