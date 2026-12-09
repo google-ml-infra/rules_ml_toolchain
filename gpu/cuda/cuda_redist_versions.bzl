@@ -617,6 +617,14 @@ CUDA_13_NCCL_WHEEL_DICT = {
             "url": "https://files.pythonhosted.org/packages/5b/29/6b277e63c92d91f9cb4d1a3a554e148983de39d54baa652bb52c798af78e/nvidia_nccl_cu13-2.32.3-py3-none-manylinux_2_27_x86_64.whl",
             "sha256": "1459723080ac889d73a26edfa3e04383a7928ab31ac8f0ec43b3ea9548b04ff3",
         },
+        "2.32.6": {
+            "url": "https://files.pythonhosted.org/packages/f4/80/e15e798abf9d8c1ac0482573d95ba45824f498276e94f5ce6d7cd0540b4e/nvidia_nccl_cu13-2.32.6-py3-none-manylinux_2_27_x86_64.whl",
+            "sha256": "76e7aad00482092baf01e13e66f441d54c96b5cf1e3f143dee27db7f731d41ba",
+        },
+        "2.32.7": {
+            "url": "https://files.pythonhosted.org/packages/f7/c1/dcd3a0487af6ba348626baed686f5eced5e3a78dc76d1bd6570cb0462eaa/nvidia_nccl_cu13-2.32.7-py3-none-manylinux_2_27_x86_64.whl",
+            "sha256": "aeb74cd018c1825f5bd5a7c3420a288c648001368b85ac3c5569aa4e7658d4ca",
+        },
     },
     "aarch64-unknown-linux-gnu": {
         "2.27.7": {
@@ -654,6 +662,14 @@ CUDA_13_NCCL_WHEEL_DICT = {
         "2.32.3": {
             "url": "https://files.pythonhosted.org/packages/58/0a/c29c302036a06d27dd732588f3fd8ee89b1f7b0087e38c668ae7be8ff7b2/nvidia_nccl_cu13-2.32.3-py3-none-manylinux_2_27_aarch64.whl",
             "sha256": "a5bee92b2f4af218c109f8d221c3c9adcc752b94ae0ffcb0ed5abf9341a7724c",
+        },
+        "2.32.6": {
+            "url": "https://files.pythonhosted.org/packages/98/c5/4ff6cec823fb775df3bb4d1b7ff87ab8b4d45477cff7e88a359f7a22cdac/nvidia_nccl_cu13-2.32.6-py3-none-manylinux_2_27_aarch64.whl",
+            "sha256": "ee63091d0c00f5a0419e04d7f59f6dd6ebd54b14931cb0f9e3a626b91243233d",
+        },
+        "2.32.7": {
+            "url": "https://files.pythonhosted.org/packages/16/ab/237fe93bcf36a32c4063d03e11617814d4f8fd3fde0848fba05c28d41616/nvidia_nccl_cu13-2.32.7-py3-none-manylinux_2_27_aarch64.whl",
+            "sha256": "b0635c3c752847f063926726e872d6282ad7c2058ea725e53a482f1088155a28",
         },
     },
 }
@@ -696,6 +712,14 @@ CUDA_12_NCCL_WHEEL_DICT = {
             "url": "https://files.pythonhosted.org/packages/f3/f8/9dce3698eed6fae28078eb38f748feb1665767693d8017c099de9fbf0b08/nvidia_nccl_cu12-2.32.3-py3-none-manylinux_2_27_x86_64.whl",
             "sha256": "bb94b2348e4861d5e8aa00b36c3d12d9bdf9c6369b82cbb723de0b582280a21c",
         },
+        "2.32.6": {
+            "url": "https://files.pythonhosted.org/packages/95/9f/ba87c8199a53ea3058640607c242174c8537e9e64d7a17991f332cd1c391/nvidia_nccl_cu12-2.32.6-py3-none-manylinux_2_27_x86_64.whl",
+            "sha256": "2a6e6d5ddfc08970eca872be3dfa2650b24fa10a2043974465a9cae9c64ed6d8",
+        },
+        "2.32.7": {
+            "url": "https://files.pythonhosted.org/packages/58/d8/717f6afe377420836199ca3cdb4c22d84ad7fa3ee57753af13a8b1afbb70/nvidia_nccl_cu12-2.32.7-py3-none-manylinux_2_27_x86_64.whl",
+            "sha256": "bd5afed3ab97da24cfa7986abf061f84cb651f507d6b46ab12a0518f45cf5a4b",
+        },
     },
     "aarch64-unknown-linux-gnu": {
         "2.27.7": {
@@ -733,6 +757,14 @@ CUDA_12_NCCL_WHEEL_DICT = {
         "2.32.3": {
             "url": "https://files.pythonhosted.org/packages/46/cb/702524922e4f64e42e8c299a26c7d794bce50dee2f5f54758f4d1e162305/nvidia_nccl_cu12-2.32.3-py3-none-manylinux_2_27_aarch64.whl",
             "sha256": "061af42ae1044816820e16b872075e243d1ac0656f51860fbc8e106c257aa83a",
+        },
+        "2.32.6": {
+            "url": "https://files.pythonhosted.org/packages/03/9a/a0feb54202bb453601bfda53c1659e89ac6b39829c12010b12b11d915835/nvidia_nccl_cu12-2.32.6-py3-none-manylinux_2_27_aarch64.whl",
+            "sha256": "7a458829e9d3168d7be2247f819991ffc12e65f1a05ba269f4f635b9451076bb",
+        },
+        "2.32.7": {
+            "url": "https://files.pythonhosted.org/packages/c5/db/8e7d3bbcf9b13eecb88a440bcaba84628c0fcfdf47da9785156fa02b4c03/nvidia_nccl_cu12-2.32.7-py3-none-manylinux_2_27_aarch64.whl",
+            "sha256": "814a4256857807a5031ef4929a02af8201ec9747ad2650f0ab09dc6852f719a9",
         },
     },
 }
