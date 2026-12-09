@@ -1,4 +1,4 @@
-# Default (no-op) value for //common:compile_ignorelist. Empty clang
+# Default (no-op) value for //common:sanitizers_compile_ignorelist. Empty clang
 # sanitizer special case list: excludes nothing. Consumers override the
 # flag to point at their own file, e.g.
-# '--@rules_ml_toolchain//common:compile_ignorelist=//build_tools/rocm:compile_ignorelist.txt'.
+# '--@rules_ml_toolchain//common:sanitizers_compile_ignorelist=//build_tools/rocm:compile_ignorelist.txt'.
