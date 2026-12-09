@@ -332,3 +332,19 @@ string_flag(
     name = "asan_options",
     build_setting_default = "",
 )
+
+exports_files(["empty_ignorelist.txt"])
+
+# Clang `-fsanitize-ignorelist` file applied to ASan/TSan (and any other
+# sanitizer that reads TSAN/ASAN_COMPILER_FLAGS below) compile actions, to
+# scope sanitizer instrumentation away from code a consumer doesn't need
+# coverage for (e.g. third-party numeric/compiler libraries), reducing
+# build/test overhead. Defaults to an empty (no-op) list; override with
+# '--@rules_ml_toolchain//common:sanitizers_compile_ignorelist=//path/to:file.txt'.
+# The file is wired into each toolchain impl's `compiler_files` (see e.g.
+# cc/impls/linux_x86_64_linux_x86_64_rocm/BUILD) so it's a real tracked
+# action input, available under remote execution and not just locally.
+label_flag(
+    name = "sanitizers_compile_ignorelist",
+    build_setting_default = ":empty_ignorelist.txt",
+)
