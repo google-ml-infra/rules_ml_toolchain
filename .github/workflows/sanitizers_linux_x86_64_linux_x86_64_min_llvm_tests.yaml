@@ -57,8 +57,11 @@ jobs:
       - name: "ASan Clang 18, Glibc 2.27 | Testing..."
         run: bazel test --cxxopt="-std=c++17" --color=yes --config=asan //cc/sanitizers/tests:asan_test
 
-      - name: "sanitizers_compile_ignorelist is passed to clang | Testing..."
-        run: bazel test --cxxopt="-std=c++17" --color=yes //cc/sanitizers/tests:ignorelist_flags_tests
+      - name: "ASan ignorelist Clang 18, Glibc 2.27 | Testing..."
+        run: |
+          bazel test --cxxopt="-std=c++17" --color=yes --config=asan \
+            --@rules_ml_toolchain//common:sanitizers_compile_ignorelist=//cc/sanitizers/tests:ignorelist.txt \
+            //cc/sanitizers/tests:ignorelist_test
 
       - name: "Bzlmod. ASan Clang 18, Glibc 2.27 | Testing..."
         run: bazel test --cxxopt="-std=c++17" --color=yes --config=asan --config=bzlmod //cc/sanitizers/tests:asan_test
