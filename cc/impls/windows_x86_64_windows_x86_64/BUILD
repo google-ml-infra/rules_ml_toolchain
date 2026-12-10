@@ -98,6 +98,7 @@ filegroup(
         "@llvm_windows_x86_64//:scan_deps",
         "@llvm_windows_x86_64//:distro_libs",
         "@llvm_windows_x86_64//:asan_ignorelist",
+        "//common:sanitizers_compile_ignorelist",
     ],
 )
 

@@ -92,9 +92,15 @@ def _import_asan_feature_impl(ctx):
     compiler_flags = [
         "/Oy-",
         "-fsanitize=address",
+        # Unlike "-fsanitize=", "-fsanitize-ignorelist=" isn't a recognized
+        # clang-cl (CLOption) flag, so it must be forwarded to the underlying
+        # clang driver via the "/clang:" passthrough prefix.
+        "/clang:-fsanitize-ignorelist=" + ctx.file._ignorelist.path,
     ] if is_windows else depset([
         flag
         for flag in ASAN_COMPILER_FLAGS
+    ] + [
+        "-fsanitize-ignorelist=" + ctx.file._ignorelist.path,
     ]).to_list()
 
     if compiler_flags:
@@ -160,6 +166,10 @@ cc_toolchain_import_asan_feature = rule(
             mandatory = True,
             providers = [CcToolchainImportInfo],
         ),
+        "_ignorelist": attr.label(
+            default = Label("//common:sanitizers_compile_ignorelist"),
+            allow_single_file = True,
+        ),
     },
     provides = [FeatureInfo, DefaultInfo],
 )
@@ -186,6 +196,8 @@ def _import_tsan_feature_impl(ctx):
     compiler_flags = depset([
         flag
         for flag in TSAN_COMPILER_FLAGS
+    ] + [
+        "-fsanitize-ignorelist=" + ctx.file._ignorelist.path,
     ]).to_list()
 
     if compiler_flags:
@@ -246,6 +258,10 @@ cc_toolchain_import_tsan_feature = rule(
         "toolchain_import": attr.label(
             mandatory = True,
             providers = [CcToolchainImportInfo],
+        ),
+        "_ignorelist": attr.label(
+            default = Label("//common:sanitizers_compile_ignorelist"),
+            allow_single_file = True,
         ),
     },
     provides = [FeatureInfo, DefaultInfo],
