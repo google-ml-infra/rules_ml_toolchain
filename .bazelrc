@@ -48,6 +48,7 @@ build:clang --copt=-Werror=mismatched-tags
 # Hermetic ASan configuration example. Hermetic ASan works only for Linux x86_64
 common:asan --features=asan
 common:asan --host_features=-asan
+common:asan --@rules_ml_toolchain//common:active_sanitizer=asan
 common:asan --strip=never
 common:asan --copt=-fno-omit-frame-pointer
 # Disables LeakSanitizer (LSan). The core of AddressSanitizer (ASan) remains fully active and will still catch
@@ -77,6 +78,7 @@ common:asan_dynamic --@rules_ml_toolchain//common:dynamic_sanitizer_runtime=true
 
 # Hermetic TSan configuration example. Hermetic TSan works only for Linux x86_64
 common:tsan --features=tsan
+common:tsan --@rules_ml_toolchain//common:active_sanitizer=tsan
 common:tsan --strip=never
 common:tsan --copt=-g
 common:tsan --run_under=//cc/sanitizers:sanitizer_wrapper
