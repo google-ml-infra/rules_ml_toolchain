@@ -55,19 +55,20 @@ jobs:
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
 
       - name: "ASan Clang 18, Glibc 2.27 | Testing..."
-        run: bazel test --cxxopt="-std=c++17" --color=yes --config=asan //cc/sanitizers/tests:asan_test
+        run: bazel test --cxxopt="-std=c++17" --color=yes --config=asan --test_filter=SanitizersTest.SanitizersTest //cc/sanitizers/tests:asan_test
 
       - name: "ASan ignorelist Clang 18, Glibc 2.27 | Testing..."
         run: |
           bazel test --cxxopt="-std=c++17" --color=yes --config=asan \
             --@rules_ml_toolchain//common:sanitizers_compile_ignorelist=//cc/sanitizers/tests:ignorelist.txt \
-            //cc/sanitizers/tests:ignorelist_test
+            --test_filter=SanitizersTest.SkipsSanitizationWhenIgnorelisted \
+            //cc/sanitizers/tests:asan_test
 
       - name: "Bzlmod. ASan Clang 18, Glibc 2.27 | Testing..."
-        run: bazel test --cxxopt="-std=c++17" --color=yes --config=asan --config=bzlmod //cc/sanitizers/tests:asan_test
+        run: bazel test --cxxopt="-std=c++17" --color=yes --config=asan --config=bzlmod --test_filter=SanitizersTest.SanitizersTest //cc/sanitizers/tests:asan_test
 
       - name: "Dynamic ASan Clang 18, Glibc 2.27 | Testing..."
-        run: bazel test --cxxopt="-std=c++17" --color=yes --config=asan_dynamic //cc/sanitizers/tests:asan_test
+        run: bazel test --cxxopt="-std=c++17" --color=yes --config=asan_dynamic --test_filter=SanitizersTest.SanitizersTest //cc/sanitizers/tests:asan_test
 
       - name: "TSan Clang 18, Glibc 2.27 | Testing..."
         run: bazel test --cxxopt="-std=c++17" --color=yes --config=tsan --config=tsan_test //cc/sanitizers/tests:tsan_test

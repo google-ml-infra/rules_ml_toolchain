@@ -1,4 +1,4 @@
-# Ignorelist used by ignorelist_test to verify that
-# //common:sanitizers_compile_ignorelist actually scopes sanitizer
-# instrumentation away from the listed source file.
-src:*/ignorelist_test.cc
+# Ignorelist used by asan_test's SkipsSanitizationWhenIgnorelisted test case
+# to verify that //common:sanitizers_compile_ignorelist actually scopes
+# sanitizer instrumentation away from the listed source file.
+src:*/asan_test.cc

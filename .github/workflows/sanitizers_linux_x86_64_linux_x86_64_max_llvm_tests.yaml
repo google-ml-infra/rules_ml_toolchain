@@ -55,15 +55,17 @@ jobs:
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
 
       - name: "ASan Clang 21, Glibc 2.31 | Testing..."
-        run: | 
+        run: |
           bazel test --cxxopt="-std=c++17" --color=yes --config=asan \
             --repo_env=LLVM_VERSION=21 --repo_env=SYSROOT_DIST=linux_glibc_2_31 \
+            --test_filter=SanitizersTest.SanitizersTest \
             //cc/sanitizers/tests:asan_test
 
       - name: "ASan Clang 22, Glibc 2.35 | Testing..."
         run: |
           bazel test --cxxopt="-std=c++17" --color=yes --config=asan \
             --repo_env=LLVM_VERSION=22 --repo_env=SYSROOT_DIST=linux_glibc_2_35 \
+            --test_filter=SanitizersTest.SanitizersTest \
             //cc/sanitizers/tests:asan_test
 
       - name: "ASan ignorelist Clang 21, Glibc 2.31 | Testing..."
@@ -71,24 +73,28 @@ jobs:
           bazel test --cxxopt="-std=c++17" --color=yes --config=asan \
             --repo_env=LLVM_VERSION=21 --repo_env=SYSROOT_DIST=linux_glibc_2_31 \
             --@rules_ml_toolchain//common:sanitizers_compile_ignorelist=//cc/sanitizers/tests:ignorelist.txt \
-            //cc/sanitizers/tests:ignorelist_test
+            --test_filter=SanitizersTest.SkipsSanitizationWhenIgnorelisted \
+            //cc/sanitizers/tests:asan_test
 
       - name: "Bzlmod. ASan Clang 21, Glibc 2.31 | Testing..."
         run: |
           bazel test --cxxopt="-std=c++17" --color=yes --config=asan --config=bzlmod \
             --repo_env=LLVM_VERSION=21 --repo_env=SYSROOT_DIST=linux_glibc_2_31 \
+            --test_filter=SanitizersTest.SanitizersTest \
             //cc/sanitizers/tests:asan_test
 
       - name: "Dynamic ASan Clang 21, Glibc 2.31 | Testing..."
         run: |
           bazel test --cxxopt="-std=c++17" --color=yes --config=asan_dynamic \
             --repo_env=LLVM_VERSION=21 --repo_env=SYSROOT_DIST=linux_glibc_2_31 \
+            --test_filter=SanitizersTest.SanitizersTest \
             //cc/sanitizers/tests:asan_test
 
       - name: "Dynamic ASan Clang 22, Glibc 2.35 | Testing..."
         run: |
           bazel test --cxxopt="-std=c++17" --color=yes --config=asan_dynamic \
             --repo_env=LLVM_VERSION=22 --repo_env=SYSROOT_DIST=linux_glibc_2_35 \
+            --test_filter=SanitizersTest.SanitizersTest \
             //cc/sanitizers/tests:asan_test
 
       - name: "TSan Clang 21, Glibc 2.31 | Testing..."
