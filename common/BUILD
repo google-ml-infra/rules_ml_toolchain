@@ -333,7 +333,9 @@ string_flag(
     build_setting_default = "",
 )
 
-exports_files(["empty_ignorelist.txt"])
+# Generic empty file, reusable as the no-op default for any label_flag that
+# expects a file (e.g. an ignorelist) when a consumer hasn't overridden it.
+exports_files(["empty.txt"])
 
 # Clang `-fsanitize-ignorelist` file applied to ASan/TSan (and any other
 # sanitizer that reads TSAN/ASAN_COMPILER_FLAGS below) compile actions, to
@@ -346,5 +348,5 @@ exports_files(["empty_ignorelist.txt"])
 # action input, available under remote execution and not just locally.
 label_flag(
     name = "sanitizers_compile_ignorelist",
-    build_setting_default = ":empty_ignorelist.txt",
+    build_setting_default = ":empty.txt",
 )

@@ -1,0 +1,4 @@
+# Stand-in file used by ignorelist_flags_test.bzl to override
+# //common:sanitizers_compile_ignorelist and verify the override is passed
+# to clang as a '-fsanitize-ignorelist=' flag. Content is irrelevant: the
+# test only checks which file the flag points at, not sanitizer behavior.

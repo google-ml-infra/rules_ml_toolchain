@@ -92,6 +92,10 @@ def _import_asan_feature_impl(ctx):
     compiler_flags = [
         "/Oy-",
         "-fsanitize=address",
+        # Unlike "-fsanitize=", "-fsanitize-ignorelist=" isn't a recognized
+        # clang-cl (CLOption) flag, so it must be forwarded to the underlying
+        # clang driver via the "/clang:" passthrough prefix.
+        "/clang:-fsanitize-ignorelist=" + ctx.file._ignorelist.path,
     ] if is_windows else depset([
         flag
         for flag in ASAN_COMPILER_FLAGS
