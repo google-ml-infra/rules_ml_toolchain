@@ -27,13 +27,14 @@ load(
 def _rocm_hermetic_download_ext_impl(mctx):
     """Implementation of the rocm_hermetic_download_ext module extension."""
 
-    # Get ROCm distribution URL and hash from environment variables
+    # Get the local ROCm, or the distribution URL and hash, from environment variables
+    rocm_path = mctx.os.environ.get("ROCM_PATH", "")
     rocm_url = mctx.os.environ.get("ML_TOOLCHAIN_HIPCC_ROCM_DISTRO_URL", "")
     rocm_sha256 = mctx.os.environ.get("ML_TOOLCHAIN_HIPCC_ROCM_DISTRO_HASH", "")
     tf_need_rocm = mctx.os.environ.get("TF_NEED_ROCM", "0")
 
-    # If ROCm is needed, validate that URL and hash are provided
-    if tf_need_rocm == "1":
+    # Without ROCM_PATH, ROCm needs a URL and hash
+    if tf_need_rocm == "1" and not rocm_path:
         if not rocm_url:
             fail(
                 "ML_TOOLCHAIN_HIPCC_ROCM_DISTRO_URL environment variable is not set. " +
@@ -50,6 +51,7 @@ def _rocm_hermetic_download_ext_impl(mctx):
     # If URL/hash are empty, this creates a dummy BUILD file
     rocm_hermetic_download(
         name = "rocm_hermetic_dist",
+        rocm_path = rocm_path,
         url = rocm_url,
         sha256 = rocm_sha256,
     )
@@ -67,6 +69,7 @@ rocm_hermetic_download_ext = module_extension(
     implementation = _rocm_hermetic_download_ext_impl,
     environ = [
         "TF_NEED_ROCM",
+        "ROCM_PATH",
         "ML_TOOLCHAIN_HIPCC_ROCM_DISTRO_URL",
         "ML_TOOLCHAIN_HIPCC_ROCM_DISTRO_HASH",
     ],
