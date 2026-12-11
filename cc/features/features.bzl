@@ -299,6 +299,11 @@ external_include_paths_feature = rule(
 )
 
 def _libcxx_feature_impl(ctx):
+    # Prevent dlclose() from unmapping shared libraries that statically embed
+    # libc++/libc++abi (whose exported std::__1::* / __cxa_* globals and
+    # destructors may be coalesced onto or referenced by other DSOs).
+    static_dso_flags = ["-Wl,-z,nodelete"] if ctx.attr.static_libcxx else []
+
     flag_sets = [
         # For executables (e.g., cudnn_test, cc_test, cc_binary):
         # Hide all static C++ runtime archives from .dynsym so they never
@@ -331,7 +336,7 @@ def _libcxx_feature_impl(ctx):
                     flags = [
                         "-stdlib=libc++",
                         "-Wl,--exclude-libs,libc++abi.a",
-                    ],
+                    ] + static_dso_flags,
                 ),
             ],
         ),
@@ -346,7 +351,7 @@ def _libcxx_feature_impl(ctx):
                 flag_group(
                     flags = [
                         "-stdlib=libc++",
-                    ],
+                    ] + static_dso_flags,
                 ),
             ],
         ),
@@ -366,6 +371,7 @@ libcxx_feature = rule(
     _libcxx_feature_impl,
     attrs = {
         "enabled": attr.bool(default = False),
+        "static_libcxx": attr.bool(default = True),
         "provides": attr.string_list(),
         "requires": attr.string_list(),
         "implies": attr.label_list(),
