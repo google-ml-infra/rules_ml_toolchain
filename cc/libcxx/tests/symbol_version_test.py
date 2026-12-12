@@ -13,7 +13,7 @@
 # limitations under the License.
 # ==============================================================================
 
-"""Verifies ELF SONAME and private symbol versioning of libc++_hermetic.so.X and consumers."""
+"""Verifies ELF SONAME and private symbol versioning of the hermetic libc++ shared library and consumers."""
 
 import os
 import re
@@ -77,6 +77,9 @@ class LibcxxSymbolVersionTest(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
+        soname_file = _resolve_runfile(os.environ["EXPECTED_SONAME_FILE"])
+        with open(soname_file, encoding="utf-8") as f:
+            cls.expected_soname = f.read().strip()
         version_file = _resolve_runfile(os.environ["EXPECTED_VERSION_FILE"])
         with open(version_file, encoding="utf-8") as f:
             cls.expected_version = f.read().strip()
@@ -85,8 +88,9 @@ class LibcxxSymbolVersionTest(unittest.TestCase):
         cls.consumer_so = _resolve_runfile(os.environ["CONSUMER_SO"])
 
     def test_libcxx_shared_elf_metadata(self):
+        self.assertEqual(os.path.basename(self.libcxx_so), self.expected_soname)
         needed, sonames, flags_1 = _dynamic_entries(self.libcxx_so)
-        self.assertEqual(sonames, ["libc++_hermetic.so.X"])
+        self.assertEqual(sonames, [self.expected_soname])
         self.assertIn("libgcc_s.so.1", needed)
         self.assertIn("libc.so.6", needed)
         self.assertEqual(set(needed) & FORBIDDEN_NEEDED, set())
@@ -126,7 +130,7 @@ class LibcxxSymbolVersionTest(unittest.TestCase):
             self.assertRegex(
                 name,
                 OPERATOR_NEW_DELETE_RE,
-                f"Unexpected unversioned symbol exported by libc++_hermetic.so.X: {name}",
+                f"Unexpected unversioned symbol exported by {self.expected_soname}: {name}",
             )
             self.assertEqual(bind, "WEAK", f"Expected WEAK binding for {name}")
             unversioned_names.add(name)
@@ -142,7 +146,7 @@ class LibcxxSymbolVersionTest(unittest.TestCase):
 
     def _assert_consumer(self, path, require_undef_new_delete=False):
         needed, _, _ = _dynamic_entries(path)
-        self.assertEqual(needed.count("libc++_hermetic.so.1"), 1, f"{path}: {needed}")
+        self.assertEqual(needed.count(self.expected_soname), 1, f"{path}: {needed}")
         self.assertEqual(set(needed) & FORBIDDEN_NEEDED, set())
 
         _, undefined = _dynsyms(path)

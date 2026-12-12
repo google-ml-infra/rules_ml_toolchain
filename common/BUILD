@@ -178,8 +178,17 @@ config_setting(
     },
 )
 
-# Private ELF symbol version assigned to symbols in the relinked libc++_hermetic.so.X
-# when linking dynamically against libc++ (stdlib=libc++ and static_libcxx=false).
+# ELF DT_SONAME and output filename of the relinked hermetic libc++ shared
+# library when linking dynamically against libc++ (stdlib=libc++ and
+# static_libcxx=false).
+string_flag(
+    name = "libcxx_soname",
+    build_setting_default = "libc++_hermetic.so.1",
+)
+
+# Private ELF symbol version assigned to symbols in the relinked hermetic libc++
+# shared library when linking dynamically against libc++ (stdlib=libc++ and
+# static_libcxx=false).
 string_flag(
     name = "libcxx_symbol_version",
     build_setting_default = "LIBCXX_HERMETIC_1",

@@ -28,8 +28,9 @@ filegroup(
     srcs = [],
 )
 
-# Combined libc++ + libc++abi shared library (SONAME: libc++_hermetic.so.X) with a
-# private ELF symbol version controlled by //common:libcxx_symbol_version.
+# Combined libc++ + libc++abi shared library with a custom SONAME
+# (//common:libcxx_soname) and private ELF symbol version
+# (//common:libcxx_symbol_version).
 # Tagged "manual" so wildcard builds on non-Linux hosts or mismatched exec
 # architectures do not fetch/execute incompatible LLVM toolchains.
 hermetic_libcxx_so(

@@ -25,7 +25,12 @@ load(
     "LinkingContextInfo",
 )
 
-DEFAULT_LIBCXX_SONAME = "libc++_hermetic.so.1"
+_FORBIDDEN_UNVERSIONED_SONAMES = (
+    "libc++.so",
+    "libc++abi.so",
+    "libstdc++.so",
+    "libunwind.so",
+)
 
 def _is_ascii_letter(ch):
     return (ch >= "A" and ch <= "Z") or (ch >= "a" and ch <= "z")
@@ -33,11 +38,21 @@ def _is_ascii_letter(ch):
 def _is_ascii_digit(ch):
     return ch >= "0" and ch <= "9"
 
+def _is_valid_soname_char(ch):
+    return (
+        _is_ascii_letter(ch) or
+        _is_ascii_digit(ch) or
+        ch == "_" or
+        ch == "-" or
+        ch == "." or
+        ch == "+"
+    )
+
 def _validate_symbol_version(version):
     if not version:
         fail(
             "libcxx_symbol_version must be a non-empty ELF symbol version identifier " +
-            "(e.g. LIBCXX_HERMETIC_X).",
+            "(e.g. LIBCXX_HERMETIC_1).",
         )
     if not (_is_ascii_letter(version[0]) or version[0] == "_"):
         fail(
@@ -55,9 +70,43 @@ def _validate_symbol_version(version):
             )
 
 def _unversioned_soname(soname):
-    if not soname.startswith("lib") or ".so" not in soname:
-        fail("Invalid soname '{}': expected format 'lib<name>.so[.<version>]'.".format(soname))
-    return soname.split(".so")[0] + ".so"
+    if not soname:
+        fail(
+            "libcxx_soname must be a non-empty ELF SONAME " +
+            "(e.g. libc++_hermetic.so.1).",
+        )
+    if ".." in soname:
+        fail("Invalid libcxx_soname '{}': '..' is not allowed.".format(soname))
+    for i in range(len(soname)):
+        if not _is_valid_soname_char(soname[i]):
+            fail(
+                "Invalid libcxx_soname '{}': only ASCII letters, digits, '_', '-', '.', and '+' are allowed.".format(
+                    soname,
+                ),
+            )
+    idx = soname.find(".so")
+    if not soname.startswith("lib") or idx <= 3:
+        fail(
+            "Invalid libcxx_soname '{}': expected format 'lib<name>.so[.<version>]'.".format(
+                soname,
+            ),
+        )
+    suffix = soname[idx + 3:]
+    if suffix and (not suffix.startswith(".") or len(suffix) < 2 or suffix.endswith(".")):
+        fail(
+            "Invalid libcxx_soname '{}': expected format 'lib<name>.so[.<version>]'.".format(
+                soname,
+            ),
+        )
+    unversioned = soname[:idx + 3]
+    if unversioned in _FORBIDDEN_UNVERSIONED_SONAMES:
+        fail(
+            "Invalid libcxx_soname '{}': standard C++ runtime SONAMEs ({}) are disallowed to avoid colliding with system libraries.".format(
+                soname,
+                ", ".join(_FORBIDDEN_UNVERSIONED_SONAMES),
+            ),
+        )
+    return unversioned
 
 def _unique_dirnames(files):
     seen = {}
@@ -72,7 +121,7 @@ def _hermetic_libcxx_so_impl(ctx):
     symbol_version = ctx.attr.symbol_version[BuildSettingInfo].value
     _validate_symbol_version(symbol_version)
 
-    soname = ctx.attr.soname
+    soname = ctx.attr.soname[BuildSettingInfo].value
     unversioned_name = _unversioned_soname(soname)
 
     std_static_libs = ctx.attr.std_libs[CcToolchainImportInfo].linking_context.static_libraries.to_list()
@@ -299,9 +348,10 @@ hermetic_libcxx_so = rule(
             mandatory = True,
             doc = "Clang target triple (e.g. x86_64-linux-gnu or aarch64-linux-gnu).",
         ),
-        "soname": attr.string(
-            default = DEFAULT_LIBCXX_SONAME,
-            doc = "ELF DT_SONAME and output filename of the relinked shared library.",
+        "soname": attr.label(
+            default = Label("//common:libcxx_soname"),
+            providers = [BuildSettingInfo],
+            doc = "String build setting specifying the ELF DT_SONAME and output filename of the relinked shared library.",
         ),
         "symbol_version": attr.label(
             default = Label("//common:libcxx_symbol_version"),
@@ -378,7 +428,8 @@ libcxx_shared_runtime = rule(
     },
     toolchains = use_cpp_toolchain(),
     fragments = ["cpp"],
-    doc = """Exposes the active C++ toolchain's dynamic_runtime_lib (libc++_hermetic.so.X when
-linking dynamically against libc++, empty otherwise) for runtime data deps or packaging.
+    doc = """Exposes the active C++ toolchain's dynamic_runtime_lib (configured via
+//common:libcxx_soname when linking dynamically against libc++, empty otherwise)
+for runtime data deps or packaging.
 """,
 )

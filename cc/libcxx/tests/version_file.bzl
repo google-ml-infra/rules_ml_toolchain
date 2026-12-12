@@ -13,23 +13,23 @@
 # limitations under the License.
 # ==============================================================================
 
-"""Helper rule writing the active libcxx_symbol_version flag value to a file for tests."""
+"""Helper rule writing an active string_flag value to a file for tests."""
 
 load("@bazel_skylib//rules:common_settings.bzl", "BuildSettingInfo")
 
-def _write_symbol_version_impl(ctx):
+def _write_string_flag_impl(ctx):
     out = ctx.actions.declare_file(ctx.label.name + ".txt")
     ctx.actions.write(
         output = out,
-        content = ctx.attr.symbol_version[BuildSettingInfo].value + "\n",
+        content = ctx.attr.flag[BuildSettingInfo].value + "\n",
     )
     return [DefaultInfo(files = depset([out]))]
 
-write_symbol_version = rule(
-    implementation = _write_symbol_version_impl,
+write_string_flag = rule(
+    implementation = _write_string_flag_impl,
     attrs = {
-        "symbol_version": attr.label(
-            default = Label("//common:libcxx_symbol_version"),
+        "flag": attr.label(
+            mandatory = True,
             providers = [BuildSettingInfo],
         ),
     },

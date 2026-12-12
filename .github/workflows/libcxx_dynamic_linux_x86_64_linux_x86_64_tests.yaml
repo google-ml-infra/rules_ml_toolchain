@@ -114,14 +114,15 @@ jobs:
             --test_output=errors \
             //cc/tests/cpu:protoclient_tool_test
 
-      - name: "Bzlmod. Dynamic libc++ (custom symbol version) | Testing..."
+      - name: "Bzlmod. Dynamic libc++ (custom SONAME and symbol version) | Testing..."
         run: |
           bazel test --config=bzlmod \
             --config=libcxx_dynamic \
             --cxxopt="-std=c++20" \
             --repo_env=LLVM_VERSION=22 \
             --repo_env=SYSROOT_DIST=linux_glibc_2_31 \
-            --@rules_ml_toolchain//common:libcxx_symbol_version=MY_CUSTOM_LIBCXX_3 \
+            --@rules_ml_toolchain//common:libcxx_soname=libc++_hermetic.so.22 \
+            --@rules_ml_toolchain//common:libcxx_symbol_version=LIBCXX_HERMETIC_22 \
             --color=yes \
             --verbose_failures \
             --test_output=errors \
