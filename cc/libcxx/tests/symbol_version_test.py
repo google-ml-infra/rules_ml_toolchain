@@ -1,0 +1,191 @@
+# Copyright 2026 Google LLC
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     https://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+# ==============================================================================
+
+"""Verifies ELF SONAME and private symbol versioning of the hermetic libc++ shared library and consumers."""
+
+import os
+import re
+import shutil
+import subprocess
+import sys
+import unittest
+
+OPERATOR_NEW_DELETE_RE = re.compile(r"^_Z(nw|na|dl|da)")
+FORBIDDEN_NEEDED = {
+    "libc++.so.1",
+    "libc++abi.so.1",
+    "libunwind.so.1",
+    "libstdc++.so.6",
+}
+
+
+def _readelf(*args):
+    tool = shutil.which("readelf") or shutil.which("llvm-readelf")
+    if not tool:
+        raise RuntimeError("Neither readelf nor llvm-readelf found on PATH")
+    return subprocess.check_output([tool, *args], text=True)
+
+
+def _dynamic_entries(path):
+    out = _readelf("-d", "-W", path)
+    needed = re.findall(r"\(NEEDED\)\s+Shared library:\s+\[([^\]]+)\]", out)
+    sonames = re.findall(r"\(SONAME\)\s+Library soname:\s+\[([^\]]+)\]", out)
+    flags_1 = re.findall(r"\(FLAGS_1\)\s+Flags:\s+(.+)", out)
+    return needed, sonames, " ".join(flags_1)
+
+
+def _dynsyms(path):
+    out = _readelf("--dyn-syms", "-W", path)
+    defined = []
+    undefined = []
+    for line in out.splitlines():
+        parts = line.split()
+        if len(parts) < 8 or not parts[0].endswith(":") or not parts[0][:-1].isdigit():
+            continue
+        sym_type, bind, vis, ndx, name = parts[3], parts[4], parts[5], parts[6], parts[7]
+        if ndx == "UND":
+            undefined.append((sym_type, bind, vis, name))
+        else:
+            defined.append((sym_type, bind, vis, name))
+    return defined, undefined
+
+
+def _resolve_runfile(rlocation):
+    runfiles_dir = os.environ.get("RUNFILES_DIR") or os.environ.get("TEST_SRCDIR")
+    if runfiles_dir:
+        candidate = os.path.join(runfiles_dir, rlocation)
+        if os.path.exists(candidate):
+            return candidate
+    if os.path.exists(rlocation):
+        return rlocation
+    raise FileNotFoundError(f"Could not resolve runfile: {rlocation}")
+
+
+class LibcxxSymbolVersionTest(unittest.TestCase):
+
+    @classmethod
+    def setUpClass(cls):
+        soname_file = _resolve_runfile(os.environ["EXPECTED_SONAME_FILE"])
+        with open(soname_file, encoding="utf-8") as f:
+            cls.expected_soname = f.read().strip()
+        version_file = _resolve_runfile(os.environ["EXPECTED_VERSION_FILE"])
+        with open(version_file, encoding="utf-8") as f:
+            cls.expected_version = f.read().strip()
+        cls.libcxx_so = _resolve_runfile(os.environ["LIBCXX_SO"])
+        cls.consumer_bin = _resolve_runfile(os.environ["CONSUMER_BIN"])
+        cls.consumer_so = _resolve_runfile(os.environ["CONSUMER_SO"])
+
+    def test_libcxx_shared_elf_metadata(self):
+        self.assertEqual(os.path.basename(self.libcxx_so), self.expected_soname)
+        needed, sonames, flags_1 = _dynamic_entries(self.libcxx_so)
+        self.assertEqual(sonames, [self.expected_soname])
+        self.assertIn("libgcc_s.so.1", needed)
+        self.assertIn("libc.so.6", needed)
+        self.assertEqual(set(needed) & FORBIDDEN_NEEDED, set())
+        self.assertIn("NODELETE", flags_1)
+
+        ver_out = _readelf("-V", "-W", self.libcxx_so)
+        self.assertRegex(
+            ver_out,
+            rf"Name:\s+{re.escape(self.expected_version)}\b",
+        )
+
+    def test_libcxx_shared_symbol_versions(self):
+        defined, _ = _dynsyms(self.libcxx_so)
+        suffix = "@@" + self.expected_version
+        versioned = []
+        unversioned = []
+        wrong_version = []
+
+        for _, bind, _, name in defined:
+            if name.endswith(suffix):
+                versioned.append(name[: -len(suffix)])
+            elif "@" in name:
+                wrong_version.append(name)
+            else:
+                unversioned.append((bind, name))
+
+        self.assertEqual(wrong_version, [])
+        self.assertIn("__cxa_throw", versioned)
+        self.assertTrue(
+            any(s.startswith("_ZNSt3__1") for s in versioned),
+            "Expected versioned std::__1 symbols",
+        )
+
+        # Only replaceable global operator new/delete should remain unversioned.
+        unversioned_names = set()
+        for bind, name in unversioned:
+            self.assertRegex(
+                name,
+                OPERATOR_NEW_DELETE_RE,
+                f"Unexpected unversioned symbol exported by {self.expected_soname}: {name}",
+            )
+            self.assertEqual(bind, "WEAK", f"Expected WEAK binding for {name}")
+            unversioned_names.add(name)
+
+        for required in ("_Znwm", "_Znam", "_ZdlPv", "_ZdaPv"):
+            self.assertIn(required, unversioned_names)
+
+        # Ensure no operator new/delete accidentally got versioned.
+        versioned_new_delete = [
+            s for s in versioned if OPERATOR_NEW_DELETE_RE.match(s)
+        ]
+        self.assertEqual(versioned_new_delete, [])
+
+    def _assert_consumer(self, path, require_undef_new_delete=False):
+        needed, _, _ = _dynamic_entries(path)
+        self.assertEqual(needed.count(self.expected_soname), 1, f"{path}: {needed}")
+        self.assertEqual(set(needed) & FORBIDDEN_NEEDED, set())
+
+        _, undefined = _dynsyms(path)
+        suffix = "@" + self.expected_version
+        cxa_or_std = []
+        undef_new_delete = []
+        for _, _, _, name in undefined:
+            base = name.split("@", 1)[0]
+            if OPERATOR_NEW_DELETE_RE.match(base):
+                self.assertNotIn(
+                    "@",
+                    name,
+                    f"Expected unversioned operator new/delete reference in {path}: {name}",
+                )
+                undef_new_delete.append(name)
+            elif base.startswith("_ZNSt3__1") or base in (
+                "__cxa_throw",
+                "__cxa_begin_catch",
+                "__cxa_end_catch",
+                "__cxa_allocate_exception",
+                "__gxx_personality_v0",
+            ):
+                self.assertTrue(
+                    name.endswith(suffix),
+                    f"Expected {suffix} version on {name} in {path}",
+                )
+                cxa_or_std.append(name)
+
+        self.assertTrue(cxa_or_std, f"Expected libc++/libc++abi refs in {path}")
+        if require_undef_new_delete:
+            self.assertTrue(
+                undef_new_delete,
+                f"Expected unversioned operator new/delete refs in {path}",
+            )
+
+    def test_consumer_binary_and_shared_lib(self):
+        self._assert_consumer(self.consumer_bin)
+        self._assert_consumer(self.consumer_so, require_undef_new_delete=True)
+
+
+if __name__ == "__main__":
+    unittest.main(argv=[sys.argv[0]])

@@ -33,6 +33,7 @@ load(
     "external_include_paths_feature",
     "include_paths_feature",
     "libcxx_feature",
+    "target_only_cc_feature",
     "user_compile_feature",
 )
 
@@ -348,4 +349,18 @@ external_include_paths_feature(
 libcxx_feature(
     name = "libc++",
     enabled = True,
+    static_libcxx = select({
+        "//common:is_static_libcxx": True,
+        "//conditions:default": False,
+    }),
+)
+
+# Enables Bazel's cc_toolchain dynamic_runtime_lib/static_runtime_lib handling
+# in target configurations so hermetic shared C++ runtimes (libc++_hermetic.so.X)
+# are staged into _solib_* runfiles and receive runtime library search directories
+# automatically. Disabled by default in exec/tool configurations so build tools
+# (e.g. protoc, pybind genrule tools) remain statically linked while
+# libcxx_shared_runtime can still explicitly request it for --run_under wrappers.
+target_only_cc_feature(
+    name = "static_link_cpp_runtimes",
 )

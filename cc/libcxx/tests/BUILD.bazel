@@ -1,0 +1,84 @@
+# Copyright 2026 Google LLC
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     https://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+# ==============================================================================
+
+load("@rules_cc//cc:defs.bzl", "cc_binary", "cc_import", "cc_library", "cc_test")
+load("@rules_python//python:defs.bzl", "py_test")
+load(":version_file.bzl", "write_string_flag")
+
+_LINUX_DYNAMIC_LIBCXX_COMPAT = select({
+    "//common:is_dynamic_libcxx": ["@platforms//os:linux"],
+    "//conditions:default": ["@platforms//:incompatible"],
+})
+
+write_string_flag(
+    name = "expected_soname",
+    flag = "//common:libcxx_soname",
+    target_compatible_with = _LINUX_DYNAMIC_LIBCXX_COMPAT,
+)
+
+write_string_flag(
+    name = "expected_symbol_version",
+    flag = "//common:libcxx_symbol_version",
+    target_compatible_with = _LINUX_DYNAMIC_LIBCXX_COMPAT,
+)
+
+cc_library(
+    name = "thrower",
+    srcs = ["thrower.cc"],
+    hdrs = ["thrower.h"],
+    target_compatible_with = ["@platforms//os:linux"],
+    alwayslink = True,
+)
+
+cc_binary(
+    name = "thrower_so",
+    linkshared = True,
+    target_compatible_with = ["@platforms//os:linux"],
+    deps = [":thrower"],
+)
+
+cc_import(
+    name = "thrower_import",
+    hdrs = ["thrower.h"],
+    shared_library = ":thrower_so",
+    target_compatible_with = ["@platforms//os:linux"],
+)
+
+cc_test(
+    name = "runtime_test",
+    srcs = ["runtime_test.cc"],
+    target_compatible_with = ["@platforms//os:linux"],
+    deps = [":thrower_import"],
+)
+
+py_test(
+    name = "symbol_version_test",
+    srcs = ["symbol_version_test.py"],
+    data = [
+        ":expected_soname",
+        ":expected_symbol_version",
+        ":runtime_test",
+        ":thrower_so",
+        "//cc/libcxx:libc++_shared",
+    ],
+    env = {
+        "EXPECTED_SONAME_FILE": "$(rlocationpath :expected_soname)",
+        "EXPECTED_VERSION_FILE": "$(rlocationpath :expected_symbol_version)",
+        "LIBCXX_SO": "$(rlocationpath //cc/libcxx:libc++_shared)",
+        "CONSUMER_BIN": "$(rlocationpath :runtime_test)",
+        "CONSUMER_SO": "$(rlocationpath :thrower_so)",
+    },
+    target_compatible_with = _LINUX_DYNAMIC_LIBCXX_COMPAT,
+)

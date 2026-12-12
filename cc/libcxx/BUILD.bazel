@@ -1,0 +1,120 @@
+# Copyright 2026 Google LLC
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     https://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+# ==============================================================================
+
+load(":build_defs.bzl", "hermetic_libcxx_so", "libcxx_shared_runtime")
+load(":libcxx_wrapper.bzl", "libcxx_wrapper")
+
+package(default_visibility = ["//visibility:public"])
+
+exports_files([
+    "libcxx_wrapper.bzl",
+    "libcxx_wrapper.sh.tpl",
+])
+
+filegroup(
+    name = "empty_runtime_libs",
+    srcs = [],
+)
+
+# Combined libc++ + libc++abi shared library with a custom SONAME
+# (//common:libcxx_soname) and private ELF symbol version
+# (//common:libcxx_symbol_version).
+# Tagged "manual" so wildcard builds on non-Linux hosts or mismatched exec
+# architectures do not fetch/execute incompatible LLVM toolchains.
+hermetic_libcxx_so(
+    name = "linux_x86_64_linux_x86_64",
+    clangxx = "@llvm_linux_x86_64//:clang++",
+    distro_libs = "@llvm_linux_x86_64//:distro_libs",
+    exec_compatible_with = [
+        "@platforms//cpu:x86_64",
+        "@platforms//os:linux",
+    ],
+    ld = "@llvm_linux_x86_64//:ld",
+    libclang_rt = "@llvm_linux_x86_64//:libclang_rt",
+    std_libs = "@llvm_linux_x86_64//:std_libs",
+    sys_libs = "@sysroot_linux_x86_64//:sys_libs",
+    sysroot = "@sysroot_linux_x86_64//:sysroot",
+    tags = ["manual"],
+    target = "x86_64-linux-gnu",
+    target_compatible_with = [
+        "@platforms//cpu:x86_64",
+        "@platforms//os:linux",
+    ],
+)
+
+hermetic_libcxx_so(
+    name = "linux_x86_64_linux_aarch64",
+    clangxx = "@llvm_linux_x86_64//:clang++",
+    distro_libs = "@llvm_linux_x86_64//:distro_libs",
+    exec_compatible_with = [
+        "@platforms//cpu:x86_64",
+        "@platforms//os:linux",
+    ],
+    ld = "@llvm_linux_x86_64//:ld",
+    libclang_rt = "@llvm_linux_aarch64//:libclang_rt",
+    std_libs = "@llvm_linux_aarch64//:std_libs",
+    sys_libs = "@sysroot_linux_aarch64//:sys_libs",
+    sysroot = "@sysroot_linux_aarch64//:sysroot",
+    tags = ["manual"],
+    target = "aarch64-linux-gnu",
+    target_compatible_with = [
+        "@platforms//cpu:aarch64",
+        "@platforms//os:linux",
+    ],
+)
+
+hermetic_libcxx_so(
+    name = "linux_aarch64_linux_aarch64",
+    clangxx = "@llvm_linux_aarch64//:clang++",
+    distro_libs = "@llvm_linux_aarch64//:distro_libs",
+    exec_compatible_with = [
+        "@platforms//cpu:aarch64",
+        "@platforms//os:linux",
+    ],
+    ld = "@llvm_linux_aarch64//:ld",
+    libclang_rt = "@llvm_linux_aarch64//:libclang_rt",
+    std_libs = "@llvm_linux_aarch64//:std_libs",
+    sys_libs = "@sysroot_linux_aarch64//:sys_libs",
+    sysroot = "@sysroot_linux_aarch64//:sysroot",
+    tags = ["manual"],
+    target = "aarch64-linux-gnu",
+    target_compatible_with = [
+        "@platforms//cpu:aarch64",
+        "@platforms//os:linux",
+    ],
+)
+
+# Toolchain-resolved runtime file (libc++_hermetic.so.X when linking dynamically
+# against libc++, empty otherwise). Resolves through cc_toolchain in both target
+# and exec configurations (e.g. --run_under wrappers), so cross-compilation and
+# RBE execution platforms always select the matching hermetic_libcxx_so target.
+libcxx_shared_runtime(
+    name = "libc++_shared",
+    tags = ["manual"],
+)
+
+alias(
+    name = "libc++_hermetic_for_wrapper",
+    actual = ":libc++_shared",
+    tags = ["manual"],
+)
+
+# Default --run_under wrapper that adds libc++_hermetic.so.X's runfiles directory to
+# LD_LIBRARY_PATH so linkstatic targets (e.g. py_test/py_binary loading static
+# C++ extensions, cc_binary, cc_test --dynamic_mode=off) work without per-target
+# BUILD edits.
+libcxx_wrapper(
+    name = "libcxx_wrapper",
+)
