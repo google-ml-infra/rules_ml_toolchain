@@ -367,6 +367,18 @@ All exported symbols receive the configured symbol version except replaceable
 global operator new / operator delete overloads (_Znw*, _Zna*, _Zdl*, _Zda*),
 which remain unversioned global symbols to preserve sanitizer and allocator
 interposition.
+
+Caveat (prebuilt archives vs. target sysroot glibc):
+Upstream LLVM's prebuilt libc++.a and libc++abi.a are compiled on the LLVM
+release builder's host glibc (which may be newer than the target sysroot, e.g.,
+Ubuntu 18.04 / glibc 2.27). Relinking them against an older sysroot binds
+unversioned references (such as pthread_* and stat/lstat/fstat) to the older
+sysroot's glibc/libpthread/libgcc_s, but relies on the archives being compiled
+with -fPIC and only referencing symbols present in the target sysroot. If a
+future LLVM release introduces references to newer glibc symbols (e.g.
+__isoc23_strtol@GLIBC_2.38), linking will fail via -Wl,-z,defs; resolving that
+requires bumping the target sysroot or building libc++/libc++abi from source
+against the target sysroot.
 """,
 )
 
