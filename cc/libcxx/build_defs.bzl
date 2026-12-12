@@ -37,7 +37,7 @@ def _validate_symbol_version(version):
     if not version:
         fail(
             "libcxx_symbol_version must be a non-empty ELF symbol version identifier " +
-            "(e.g. LIBCXX_PRIVATE_1).",
+            "(e.g. LIBCXX_HERMETIC_X).",
         )
     if not (_is_ascii_letter(version[0]) or version[0] == "_"):
         fail(
@@ -378,7 +378,7 @@ libcxx_shared_runtime = rule(
     },
     toolchains = use_cpp_toolchain(),
     fragments = ["cpp"],
-    doc = """Exposes the active C++ toolchain's dynamic_runtime_lib (libc++_hermetic.so.1 when
+    doc = """Exposes the active C++ toolchain's dynamic_runtime_lib (libc++_hermetic.so.X when
 linking dynamically against libc++, empty otherwise) for runtime data deps or packaging.
 """,
 )

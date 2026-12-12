@@ -13,7 +13,7 @@
 # limitations under the License.
 # ==============================================================================
 
-"""Macro to create a --run_under wrapper that exposes libc++_hermetic.so.1 via LD_LIBRARY_PATH."""
+"""Macro to create a --run_under wrapper that exposes libc++_hermetic.so.X via LD_LIBRARY_PATH."""
 
 load("@rules_shell//shell:sh_binary.bzl", "sh_binary")
 
@@ -90,7 +90,7 @@ def libcxx_wrapper(
         data = [],
         tags = ["manual"],
         visibility = None):
-    """Creates an sh_binary wrapper for --run_under that puts libc++_hermetic.so.1 on LD_LIBRARY_PATH.
+    """Creates an sh_binary wrapper for --run_under that puts libc++_hermetic.so.X on LD_LIBRARY_PATH.
 
     When dynamic libc++ is disabled (e.g. libstdc++, static_libcxx=true, or non-Linux
     targets), the wrapper is a transparent no-op (`exec "$@"`).

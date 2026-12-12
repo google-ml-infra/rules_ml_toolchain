@@ -28,7 +28,7 @@ filegroup(
     srcs = [],
 )
 
-# Combined libc++ + libc++abi shared library (SONAME: libc++_hermetic.so.1) with a
+# Combined libc++ + libc++abi shared library (SONAME: libc++_hermetic.so.X) with a
 # private ELF symbol version controlled by //common:libcxx_symbol_version.
 # Tagged "manual" so wildcard builds on non-Linux hosts or mismatched exec
 # architectures do not fetch/execute incompatible LLVM toolchains.
@@ -95,7 +95,7 @@ hermetic_libcxx_so(
     ],
 )
 
-# Toolchain-resolved runtime file (libc++_hermetic.so.1 when linking dynamically
+# Toolchain-resolved runtime file (libc++_hermetic.so.X when linking dynamically
 # against libc++, empty otherwise). Resolves through cc_toolchain in both target
 # and exec configurations (e.g. --run_under wrappers), so cross-compilation and
 # RBE execution platforms always select the matching hermetic_libcxx_so target.
@@ -110,7 +110,7 @@ alias(
     tags = ["manual"],
 )
 
-# Default --run_under wrapper that adds libc++_hermetic.so.1's runfiles directory to
+# Default --run_under wrapper that adds libc++_hermetic.so.X's runfiles directory to
 # LD_LIBRARY_PATH so linkstatic targets (e.g. py_test/py_binary loading static
 # C++ extensions, cc_binary, cc_test --dynamic_mode=off) work without per-target
 # BUILD edits.

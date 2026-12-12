@@ -158,7 +158,7 @@ def _sanitizer_wrapper_script_impl(ctx):
             sanitizer_lib_dir = "/".join(get_runfiles_path(f).split("/")[:-1])
             break
 
-    # Dynamic libc++ builds also need libc++_ml.so.1 on the loader path for
+    # Dynamic libc++ builds also need libc++_hermetic.so.X on the loader path for
     # linkstatic targets when sanitizer_wrapper owns --run_under.
     libcxx_lib_dir = ""
     libcxx_basename = ""

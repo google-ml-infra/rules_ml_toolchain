@@ -356,7 +356,7 @@ libcxx_feature(
 )
 
 # Enables Bazel's cc_toolchain dynamic_runtime_lib/static_runtime_lib handling
-# in target configurations so hermetic shared C++ runtimes (libc++_hermetic.so.1)
+# in target configurations so hermetic shared C++ runtimes (libc++_hermetic.so.X)
 # are staged into _solib_* runfiles and receive runtime library search directories
 # automatically. Disabled by default in exec/tool configurations so build tools
 # (e.g. protoc, pybind genrule tools) remain statically linked while

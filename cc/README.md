@@ -93,17 +93,17 @@ build:linux --@rules_ml_toolchain//common:stdlib=libc++
 build:linux --@rules_ml_toolchain//common:static_libcxx=true
 ```
 
-To link dynamically against a combined `libc++` + `libc++abi` shared library (`SONAME: libc++_ml.so.1`) with a private ELF symbol version (default `LIBCXX_PRIVATE_1`, leaving replaceable global `operator new`/`operator delete` unversioned for sanitizer/allocator interposition):
+To link dynamically against a combined `libc++` + `libc++abi` shared library (`SONAME: libc++_hermetic.so.X`) with a private ELF symbol version (default `LIBCXX_HERMETIC_X`, leaving replaceable global `operator new`/`operator delete` unversioned for sanitizer/allocator interposition):
 ```
 common --enable_platform_specific_config
 
 build:linux --@rules_ml_toolchain//common:stdlib=libc++
 build:linux --@rules_ml_toolchain//common:static_libcxx=false
 build:linux --run_under=@rules_ml_toolchain//cc/libcxx:libcxx_wrapper
-# Optional: override the default private symbol version (LIBCXX_PRIVATE_1)
-build:linux --@rules_ml_toolchain//common:libcxx_symbol_version=MY_LIBCXX_1
+# Optional: override the default private symbol version (LIBCXX_HERMETIC_1)
+build:linux --@rules_ml_toolchain//common:libcxx_symbol_version=LIBCXX_HERMETIC_X
 ```
-Using `--run_under=@rules_ml_toolchain//cc/libcxx:libcxx_wrapper` stages `libc++_ml.so.1` into runfiles and adds its directory to `LD_LIBRARY_PATH` so `bazel test`/`bazel run` work for `linkstatic = True` targets (`py_test`/`py_binary` loading static C++ extensions, `cc_binary`, and `cc_test --dynamic_mode=off`) with no per-target `BUILD` edits. If you already use a custom `--run_under` executable (e.g., `parallel_gpu_execute`), chain it via the `libcxx_wrapper(run_under = ...)` macro in `@rules_ml_toolchain//cc/libcxx:libcxx_wrapper.bzl`; `sanitizer_wrapper` also includes `libc++_ml.so.1` automatically. For wheel packaging, `@rules_ml_toolchain//cc/libcxx:libc++_shared` exposes `libc++_ml.so.1`, and the toolchain automatically emits `-Wl,-rpath,$ORIGIN` when `static_libcxx=false`. Exec-configuration build tools (e.g., `protoc`) remain statically linked against `libc++.a`/`libc++abi.a` so they are self-contained inside action sandboxes.
+Using `--run_under=@rules_ml_toolchain//cc/libcxx:libcxx_wrapper` stages `libc++_hermetic.so.X` into runfiles and adds its directory to `LD_LIBRARY_PATH` so `bazel test`/`bazel run` work for `linkstatic = True` targets (`py_test`/`py_binary` loading static C++ extensions, `cc_binary`, and `cc_test --dynamic_mode=off`) with no per-target `BUILD` edits. If you already use a custom `--run_under` executable (e.g., `parallel_gpu_execute`), chain it via the `libcxx_wrapper(run_under = ...)` macro in `@rules_ml_toolchain//cc/libcxx:libcxx_wrapper.bzl`; `sanitizer_wrapper` also includes `libc++_hermetic.so.X` automatically. For wheel packaging, `@rules_ml_toolchain//cc/libcxx:libc++_shared` exposes `libc++_hermetic.so.X`, and the toolchain automatically emits `-Wl,-rpath,$ORIGIN` when `static_libcxx=false`. Exec-configuration build tools (e.g., `protoc`) remain statically linked against `libc++.a`/`libc++abi.a` so they are self-contained inside action sandboxes.
 
 ## Configure sanitizers
 For detailed instructions on how to configure and use sanitizers [click this link](sanitizers/README.md).

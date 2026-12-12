@@ -178,11 +178,11 @@ config_setting(
     },
 )
 
-# Private ELF symbol version assigned to symbols in the relinked libc++_ml.so.1
+# Private ELF symbol version assigned to symbols in the relinked libc++_hermetic.so.X
 # when linking dynamically against libc++ (stdlib=libc++ and static_libcxx=false).
 string_flag(
     name = "libcxx_symbol_version",
-    build_setting_default = "LIBCXX_PRIVATE_1",
+    build_setting_default = "LIBCXX_HERMETIC_1",
 )
 
 # Controls whether the ASan/TSan sanitizer runtime is linked dynamically

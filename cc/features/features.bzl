@@ -354,10 +354,10 @@ def _libcxx_feature_impl(ctx):
         ]
     else:
         # Dynamic libc++ links against the private-versioned combined shared
-        # library (libc++_ml.so.1), so static archive --exclude-libs flags do not apply.
+        # library (libc++_hermetic.so.X), so static archive --exclude-libs flags do not apply.
         # Include $ORIGIN in the rpath so linkstatic executables and shared
         # libraries (e.g., Python extensions) automatically locate a co-located
-        # libc++_ml.so.1 without requiring per-target linkopts.
+        # libc++_hermetic.so.X without requiring per-target linkopts.
         flag_sets = [
             flag_set(
                 actions = [
