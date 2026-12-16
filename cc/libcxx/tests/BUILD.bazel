@@ -13,6 +13,8 @@
 # limitations under the License.
 # ==============================================================================
 
+load("@llvm_linux_aarch64//:version.bzl", _LLVM_AARCH64_VERSION = "VERSION")
+load("@llvm_linux_x86_64//:version.bzl", _LLVM_X86_64_VERSION = "VERSION")
 load("@rules_cc//cc:defs.bzl", "cc_binary", "cc_import", "cc_library", "cc_test")
 load("@rules_python//python:defs.bzl", "py_test")
 load(":version_file.bzl", "write_string_flag")
@@ -22,15 +24,22 @@ _LINUX_DYNAMIC_LIBCXX_COMPAT = select({
     "//conditions:default": ["@platforms//:incompatible"],
 })
 
+_LLVM_VERSION = select({
+    "//common:is_linux_aarch64": _LLVM_AARCH64_VERSION,
+    "//conditions:default": _LLVM_X86_64_VERSION,
+})
+
 write_string_flag(
     name = "expected_soname",
     flag = "//common:libcxx_soname",
+    llvm_version = _LLVM_VERSION,
     target_compatible_with = _LINUX_DYNAMIC_LIBCXX_COMPAT,
 )
 
 write_string_flag(
     name = "expected_symbol_version",
     flag = "//common:libcxx_symbol_version",
+    llvm_version = _LLVM_VERSION,
     target_compatible_with = _LINUX_DYNAMIC_LIBCXX_COMPAT,
 )
 

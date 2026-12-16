@@ -97,15 +97,16 @@ build:linux --@rules_ml_toolchain//common:stdlib=libc++
 build:linux --@rules_ml_toolchain//common:static_libcxx=true
 ```
 
-To link dynamically against a combined `libc++` + `libc++abi` shared library (default SONAME `libc++_hermetic.so.1`) with a private ELF symbol version (default `LIBCXX_HERMETIC_1`, leaving replaceable global `operator new`/`operator delete` unversioned for sanitizer/allocator interposition):
+To link dynamically against a combined `libc++` + `libc++abi` shared library (default SONAME `libc++_hermetic.so.{LLVM_VERSION}`) with a private ELF symbol version (default `LIBCXX_HERMETIC_{LLVM_VERSION}`, leaving replaceable global `operator new`/`operator delete` unversioned for sanitizer/allocator interposition):
 ```
 common --enable_platform_specific_config
 
 build:linux --@rules_ml_toolchain//common:stdlib=libc++
 build:linux --@rules_ml_toolchain//common:static_libcxx=false
-# Optional: override the default SONAME (libc++_hermetic.so.1) and private symbol version (LIBCXX_HERMETIC_1)
-build:linux --@rules_ml_toolchain//common:libcxx_soname=libc++_hermetic.so.1
-build:linux --@rules_ml_toolchain//common:libcxx_symbol_version=LIBCXX_HERMETIC_1
+# Optional: override the default SONAME (libc++_hermetic.so.{LLVM_VERSION}) and private symbol version (LIBCXX_HERMETIC_{LLVM_VERSION});
+# {LLVM_VERSION} expands to the active LLVM major version.
+build:linux --@rules_ml_toolchain//common:libcxx_soname=libc++_hermetic.so.{LLVM_VERSION}
+build:linux --@rules_ml_toolchain//common:libcxx_symbol_version=LIBCXX_HERMETIC_{LLVM_VERSION}
 ```
 With `rules_cc >= 0.2.21` and the `*_libcxx_runtimes` toolchains registered (`@bazel_tools//tools/cpp:cc_runtimes_toolchain_type`), C++ targets (`cc_binary`, `cc_test` including `--dynamic_mode=off`, `cc_shared_library`, and `linkstatic = True` shared libraries / Python extensions) automatically link against `libc++_hermetic.so.X`, receive `_solib_*` RPATH entries, and stage it into `*.runfiles`. For wheel packaging, `@rules_ml_toolchain//cc/libcxx:libc++_shared` exposes the relinked shared library, and the toolchain automatically emits `-Wl,-rpath,$ORIGIN` when `static_libcxx=false`. Exec-configuration build tools (e.g., `protoc`) remain statically linked against `libc++.a`/`libc++abi.a` so they are self-contained inside action sandboxes.
 

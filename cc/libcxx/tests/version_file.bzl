@@ -18,10 +18,13 @@
 load("@bazel_skylib//rules:common_settings.bzl", "BuildSettingInfo")
 
 def _write_string_flag_impl(ctx):
+    value = ctx.attr.flag[BuildSettingInfo].value
+    if ctx.attr.llvm_version:
+        value = value.replace("{LLVM_VERSION}", ctx.attr.llvm_version)
     out = ctx.actions.declare_file(ctx.label.name + ".txt")
     ctx.actions.write(
         output = out,
-        content = ctx.attr.flag[BuildSettingInfo].value + "\n",
+        content = value + "\n",
     )
     return [DefaultInfo(files = depset([out]))]
 
@@ -31,6 +34,9 @@ write_string_flag = rule(
         "flag": attr.label(
             mandatory = True,
             providers = [BuildSettingInfo],
+        ),
+        "llvm_version": attr.string(
+            doc = "Optional LLVM major version substituted for {LLVM_VERSION}.",
         ),
     },
 )

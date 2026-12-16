@@ -118,10 +118,17 @@ def _unique_dirnames(files):
     return dirs
 
 def _hermetic_libcxx_so_impl(ctx):
-    symbol_version = ctx.attr.symbol_version[BuildSettingInfo].value
+    llvm_version = ctx.attr.llvm_version
+    symbol_version = ctx.attr.symbol_version[BuildSettingInfo].value.replace(
+        "{LLVM_VERSION}",
+        llvm_version,
+    )
     _validate_symbol_version(symbol_version)
 
-    soname = ctx.attr.soname[BuildSettingInfo].value
+    soname = ctx.attr.soname[BuildSettingInfo].value.replace(
+        "{LLVM_VERSION}",
+        llvm_version,
+    )
     unversioned_name = _unversioned_soname(soname)
 
     std_static_libs = ctx.attr.std_libs[CcToolchainImportInfo].linking_context.static_libraries.to_list()
@@ -345,15 +352,19 @@ hermetic_libcxx_so = rule(
             mandatory = True,
             doc = "Clang target triple (e.g. x86_64-linux-gnu or aarch64-linux-gnu).",
         ),
+        "llvm_version": attr.string(
+            mandatory = True,
+            doc = "LLVM major version substituted for {LLVM_VERSION} in soname and symbol_version.",
+        ),
         "soname": attr.label(
             default = Label("//common:libcxx_soname"),
             providers = [BuildSettingInfo],
-            doc = "String build setting specifying the ELF DT_SONAME and output filename of the relinked shared library.",
+            doc = "String build setting specifying the ELF DT_SONAME and output filename of the relinked shared library (supports {LLVM_VERSION}).",
         ),
         "symbol_version": attr.label(
             default = Label("//common:libcxx_symbol_version"),
             providers = [BuildSettingInfo],
-            doc = "String build setting specifying the private ELF symbol version node.",
+            doc = "String build setting specifying the private ELF symbol version node (supports {LLVM_VERSION}).",
         ),
     },
     provides = [DefaultInfo, OutputGroupInfo, CcToolchainImportInfo],

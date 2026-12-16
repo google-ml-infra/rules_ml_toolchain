@@ -180,18 +180,20 @@ config_setting(
 
 # ELF DT_SONAME and output filename of the relinked hermetic libc++ shared
 # library when linking dynamically against libc++ (stdlib=libc++ and
-# static_libcxx=false).
+# static_libcxx=false). Supports the {LLVM_VERSION} placeholder, which is
+# expanded to the active LLVM major version.
 string_flag(
     name = "libcxx_soname",
-    build_setting_default = "libc++_hermetic.so.1",
+    build_setting_default = "libc++_hermetic.so.{LLVM_VERSION}",
 )
 
 # Private ELF symbol version assigned to symbols in the relinked hermetic libc++
 # shared library when linking dynamically against libc++ (stdlib=libc++ and
-# static_libcxx=false).
+# static_libcxx=false). Supports the {LLVM_VERSION} placeholder, which is
+# expanded to the active LLVM major version.
 string_flag(
     name = "libcxx_symbol_version",
-    build_setting_default = "LIBCXX_HERMETIC_1",
+    build_setting_default = "LIBCXX_HERMETIC_{LLVM_VERSION}",
 )
 
 # Controls whether the ASan/TSan sanitizer runtime is linked dynamically
