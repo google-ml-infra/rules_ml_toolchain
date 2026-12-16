@@ -256,3 +256,62 @@ toolchain(
     toolchain_type = "@bazel_tools//tools/cpp:toolchain_type",
 )
 
+#=====================================================================
+# C++ runtimes toolchains (dynamic hermetic libc++)
+#=====================================================================
+
+toolchain(
+    name = "linux_x86_64_linux_x86_64_libcxx_runtimes",
+    exec_compatible_with = [
+        "@platforms//cpu:x86_64",
+        "@platforms//os:linux",
+    ],
+    target_compatible_with = [
+        "@platforms//cpu:x86_64",
+        "@platforms//os:linux",
+    ],
+    target_settings = [
+        "//common:is_dynamic_libcxx",
+        "//common:is_hermetic_cc_enabled",
+        "//common:is_sycl_disabled",
+    ],
+    toolchain = "//cc/libcxx:linux_x86_64_linux_x86_64_runtimes_toolchain",
+    toolchain_type = "@bazel_tools//tools/cpp:cc_runtimes_toolchain_type",
+)
+
+toolchain(
+    name = "linux_x86_64_linux_aarch64_libcxx_runtimes",
+    exec_compatible_with = [
+        "@platforms//cpu:x86_64",
+        "@platforms//os:linux",
+    ],
+    target_compatible_with = [
+        "@platforms//cpu:aarch64",
+        "@platforms//os:linux",
+    ],
+    target_settings = [
+        "//common:is_dynamic_libcxx",
+        "//common:is_hermetic_cc_enabled",
+    ],
+    toolchain = "//cc/libcxx:linux_x86_64_linux_aarch64_runtimes_toolchain",
+    toolchain_type = "@bazel_tools//tools/cpp:cc_runtimes_toolchain_type",
+)
+
+toolchain(
+    name = "linux_aarch64_linux_aarch64_libcxx_runtimes",
+    exec_compatible_with = [
+        "@platforms//cpu:aarch64",
+        "@platforms//os:linux",
+    ],
+    target_compatible_with = [
+        "@platforms//cpu:aarch64",
+        "@platforms//os:linux",
+    ],
+    target_settings = [
+        "//common:is_dynamic_libcxx",
+        "//common:is_hermetic_cc_enabled",
+    ],
+    toolchain = "//cc/libcxx:linux_aarch64_linux_aarch64_runtimes_toolchain",
+    toolchain_type = "@bazel_tools//tools/cpp:cc_runtimes_toolchain_type",
+)
+

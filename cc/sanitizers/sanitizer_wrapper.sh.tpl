@@ -13,6 +13,21 @@ symbolizer=$(find -L "${wrapper_runfiles}" -path "*/llvm*/bin/llvm-symbolizer" -
 # target that carries a matching runtime, so preference between e.g. a
 # vendor-specific runtime and the toolchain default is controlled by
 # sanitizer_rt's BUILD-declared order, not filesystem traversal order.
+libcxx_lib_dir="{LIBCXX_LIB_DIR}"
+libcxx_basename="{LIBCXX_BASENAME}"
+if [ -n "${libcxx_lib_dir}" ]; then
+  resolved_libcxx_dir=""
+  for root in "${RUNFILES_DIR:-}" "$0.runfiles" "${TEST_SRCDIR:-}"; do
+    if [ -n "${root}" ] && [ -e "${root}/${libcxx_lib_dir}/${libcxx_basename}" ]; then
+      resolved_libcxx_dir="$(cd "${root}/${libcxx_lib_dir}" && pwd)"
+      break
+    fi
+  done
+  if [ -n "${resolved_libcxx_dir}" ]; then
+    export LD_LIBRARY_PATH="${resolved_libcxx_dir}${LD_LIBRARY_PATH:+:${LD_LIBRARY_PATH}}"
+  fi
+fi
+
 sanitizer_lib_dir="{SANITIZER_LIB_DIR}"
 if [ -n "${sanitizer_lib_dir}" ]; then
   export LD_LIBRARY_PATH="${wrapper_runfiles}/${sanitizer_lib_dir}${LD_LIBRARY_PATH:+:${LD_LIBRARY_PATH}}"

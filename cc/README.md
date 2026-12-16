@@ -34,6 +34,10 @@ register_toolchains("@rules_ml_toolchain//cc:linux_x86_64_darwin_aarch64")
 register_toolchains("@rules_ml_toolchain//cc:linux_aarch64_linux_aarch64")
 register_toolchains("@rules_ml_toolchain//cc:darwin_aarch64_darwin_aarch64")
 register_toolchains("@rules_ml_toolchain//cc:windows_x86_64_windows_x86_64")
+# Required when linking dynamically against hermetic libc++ (rules_cc >= 0.2.21):
+register_toolchains("@rules_ml_toolchain//cc:linux_x86_64_linux_x86_64_libcxx_runtimes")
+register_toolchains("@rules_ml_toolchain//cc:linux_x86_64_linux_aarch64_libcxx_runtimes")
+register_toolchains("@rules_ml_toolchain//cc:linux_aarch64_linux_aarch64_libcxx_runtimes")
 ```
 
 It must be ensured that builds for Linux x86_64 / aarch64 are run without the `--noincompatible_enable_cc_toolchain_resolution`
@@ -92,6 +96,21 @@ common --enable_platform_specific_config
 build:linux --@rules_ml_toolchain//common:stdlib=libc++
 build:linux --@rules_ml_toolchain//common:static_libcxx=true
 ```
+
+To link dynamically against a combined `libc++` + `libc++abi` shared library (default SONAME `libc++_hermetic.so.1`) with a private ELF symbol version (default `LIBCXX_HERMETIC_1`, leaving replaceable global `operator new`/`operator delete` unversioned for sanitizer/allocator interposition):
+```
+common --enable_platform_specific_config
+
+build:linux --@rules_ml_toolchain//common:stdlib=libc++
+build:linux --@rules_ml_toolchain//common:static_libcxx=false
+build:linux --run_under=@rules_ml_toolchain//cc/libcxx:libcxx_wrapper
+# Optional: override the default SONAME (libc++_hermetic.so.1) and private symbol version (LIBCXX_HERMETIC_1)
+build:linux --@rules_ml_toolchain//common:libcxx_soname=libc++_hermetic.so.1
+build:linux --@rules_ml_toolchain//common:libcxx_symbol_version=LIBCXX_HERMETIC_1
+```
+With `rules_cc >= 0.2.21` and the `*_libcxx_runtimes` toolchains registered (`@bazel_tools//tools/cpp:cc_runtimes_toolchain_type`), C++ targets (`cc_binary`, `cc_test` including `--dynamic_mode=off`, `cc_shared_library`, and `linkstatic = True` shared libraries) automatically link against `libc++_hermetic.so.X`, receive `_solib_*` RPATH entries, and stage it into `*.runfiles`. Using `--run_under=@rules_ml_toolchain//cc/libcxx:libcxx_wrapper` additionally stages the shared library into runfiles and adds its directory to `LD_LIBRARY_PATH` for `py_test`/`py_binary` targets whose C++ extensions lose runfiles (e.g. through a `genrule`). If you already use a custom `--run_under` executable (e.g., `parallel_gpu_execute`), chain it via the `libcxx_wrapper(run_under = ...)` macro in `@rules_ml_toolchain//cc/libcxx:libcxx_wrapper.bzl`; `sanitizer_wrapper` also includes the shared library automatically. For wheel packaging, `@rules_ml_toolchain//cc/libcxx:libc++_shared` exposes the relinked shared library, and the toolchain automatically emits `-Wl,-rpath,$ORIGIN` when `static_libcxx=false`. Exec-configuration build tools (e.g., `protoc`) remain statically linked against `libc++.a`/`libc++abi.a` so they are self-contained inside action sandboxes.
+
+> **Note:** The hermetic shared `libc++` library is relinked from upstream LLVM's prebuilt `libc++.a` and `libc++abi.a` against the active sysroot's `libc`, `libpthread`, and `libgcc_s`. Because upstream builds those archives on a newer host glibc, a future `LLVM_VERSION` upgrade may introduce references to glibc symbols not present in older sysroots (e.g., `linux_glibc_2_27`). This is caught at link time via `-Wl,-z,defs` and would require either a newer `SYSROOT_DIST` or building `libc++`/`libc++abi` from source against the target sysroot.
 
 ## Configure sanitizers
 For detailed instructions on how to configure and use sanitizers [click this link](sanitizers/README.md).

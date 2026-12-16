@@ -1,0 +1,140 @@
+# Copyright 2026 Google LLC
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+name: CI - Dynamic libc++ Linux x86_64 -> Linux aarch64 build
+
+on:
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.head_ref || github.ref }}
+  # Don't cancel in-progress jobs for main branch
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+jobs:
+  run-tests:
+    name: "Dynamic libc++ Linux x86_64 -> Linux aarch64 build. Runner ${{ matrix.job_info.runner }}"
+    defaults:
+      run:
+        # Explicitly set the shell to bash
+        shell: bash
+    strategy:
+      matrix:
+        job_info: [
+          {
+            runner: "linux-x86-n4-16",
+            container: "us-docker.pkg.dev/ml-oss-artifacts-published/ml-public-container/ml-build@sha256:b2c17f237085d2c4da3934d5b1a3e0c776e032a1e6720050d4fd64b99384e449",
+          },
+        ]
+    # Use self-hosted runners. For a Linux runner, a corresponding container image used for the
+    # workflow is required.
+    # See go/ml-github-actions/getting_started/using_runners.md#supported-runner-scale-set.
+    runs-on: ${{ matrix.job_info.runner }}
+    container:
+      image: ${{ matrix.job_info.container }}
+    steps:
+      - name: "Checkout repository"
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: "Bzlmod. Dynamic libc++ | Building..."
+        run: |
+          bazel build --config=bzlmod \
+            --platforms=//common:linux_aarch64 \
+            --config=libcxx_dynamic \
+            --cxxopt="-std=c++20" \
+            --repo_env=LLVM_VERSION=22 \
+            --repo_env=SYSROOT_DIST=linux_glibc_2_27 \
+            --color=yes \
+            --verbose_failures \
+            //cc/tests/cpu:all \
+            //cc/libcxx/tests:all
+
+      - name: "Bzlmod. Dynamic libc++ | Building linkstatic binaries..."
+        run: |
+          bazel build --config=bzlmod \
+            --platforms=//common:linux_aarch64 \
+            --config=libcxx_dynamic \
+            --cxxopt="-std=c++20" \
+            --repo_env=LLVM_VERSION=22 \
+            --repo_env=SYSROOT_DIST=linux_glibc_2_27 \
+            --color=yes \
+            --verbose_failures \
+            //cc/tests/cpu:hello_world \
+            //cc/tests/cpu:protoclient_tool
+
+      - name: "Bzlmod. Dynamic libc++ (--dynamic_mode=off) | Building..."
+        run: |
+          bazel build --config=bzlmod \
+            --platforms=//common:linux_aarch64 \
+            --config=libcxx_dynamic \
+            --dynamic_mode=off \
+            --cxxopt="-std=c++20" \
+            --repo_env=LLVM_VERSION=22 \
+            --repo_env=SYSROOT_DIST=linux_glibc_2_27 \
+            --color=yes \
+            --verbose_failures \
+            //cc/tests/cpu:hello_world_test \
+            //cc/tests/cpu:protoclient_tool_test \
+            //cc/libcxx/tests:all
+
+      - name: "Bzlmod. Dynamic libc++ (DT_RPATH / --disable-new-dtags) | Building..."
+        run: |
+          bazel build --config=bzlmod \
+            --platforms=//common:linux_aarch64 \
+            --config=libcxx_dynamic \
+            --linkopt=-Wl,--disable-new-dtags \
+            --cxxopt="-std=c++20" \
+            --repo_env=LLVM_VERSION=22 \
+            --repo_env=SYSROOT_DIST=linux_glibc_2_27 \
+            --color=yes \
+            --verbose_failures \
+            //cc/tests/cpu:protoclient_tool_test
+
+      - name: "Bzlmod. Dynamic libc++ (custom SONAME and symbol version) | Building..."
+        run: |
+          bazel build --config=bzlmod \
+            --platforms=//common:linux_aarch64 \
+            --config=libcxx_dynamic \
+            --cxxopt="-std=c++20" \
+            --repo_env=LLVM_VERSION=22 \
+            --repo_env=SYSROOT_DIST=linux_glibc_2_27 \
+            --@rules_ml_toolchain//common:libcxx_soname=libc++_hermetic.so.22 \
+            --@rules_ml_toolchain//common:libcxx_symbol_version=LIBCXX_HERMETIC_22 \
+            --color=yes \
+            --verbose_failures \
+            //cc/tests/cpu:protoclient_tool_test \
+            //cc/libcxx/tests:all
+
+      # Note: --config=asan is omitted because hermetic ASan is only supported
+      # on Linux x86_64 targets (linux_x86_64_linux_aarch64 has no asan feature).
+
+      - name: "Bzlmod. libcxx_wrapper no-op under default libstdc++ | Building..."
+        run: |
+          bazel build --config=bzlmod \
+            --platforms=//common:linux_aarch64 \
+            --config=libcxx_dynamic \
+            --cxxopt="-std=c++20" \
+            --repo_env=LLVM_VERSION=22 \
+            --repo_env=SYSROOT_DIST=linux_glibc_2_27 \
+            --run_under=//cc/libcxx:libcxx_wrapper \
+            --color=yes \
+            --verbose_failures \
+            //cc/tests/cpu:hello_world_test

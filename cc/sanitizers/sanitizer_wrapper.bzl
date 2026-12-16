@@ -78,6 +78,8 @@ def sanitizer_wrapper(
     script_tags = list(tags) if tags else []
     if "manual" not in script_tags:
         script_tags.append("manual")
+    libcxx_rt = Label("//cc/libcxx:libc++_hermetic_for_wrapper")
+
     _sanitizer_wrapper_script(
         name = script_name,
         asan_options = asan_options,
@@ -87,6 +89,7 @@ def sanitizer_wrapper(
         tsan_ignore_list = tsan_ignore_list,
         run_under = run_under,
         sanitizer_rt = sanitizer_rt,
+        libcxx_rt = libcxx_rt,
         tags = script_tags,
     )
 
@@ -98,7 +101,7 @@ def sanitizer_wrapper(
     if tsan_ignore_list:
         ignore_lists.append(tsan_ignore_list)
 
-    data_deps = [llvm_symbolizer] + ignore_lists + sanitizer_rt
+    data_deps = [llvm_symbolizer, libcxx_rt] + ignore_lists + sanitizer_rt
     if run_under:
         data_deps.append(run_under)
     if data:
@@ -155,6 +158,16 @@ def _sanitizer_wrapper_script_impl(ctx):
             sanitizer_lib_dir = "/".join(get_runfiles_path(f).split("/")[:-1])
             break
 
+    # Dynamic libc++ builds also need libc++_hermetic.so.X on the loader path for
+    # linkstatic targets when sanitizer_wrapper owns --run_under.
+    libcxx_lib_dir = ""
+    libcxx_basename = ""
+    if ctx.files.libcxx_rt:
+        f = ctx.files.libcxx_rt[0]
+        rpath = f.short_path[3:] if f.short_path.startswith("../") else ctx.workspace_name + "/" + f.short_path
+        libcxx_lib_dir = "/".join(rpath.split("/")[:-1])
+        libcxx_basename = f.basename
+
     # Build exec command
     if ctx.attr.run_under:
         # For executables, use the executable's runfiles path
@@ -180,6 +193,8 @@ def _sanitizer_wrapper_script_impl(ctx):
             "{TSAN_BASE_OPTIONS}": ":".join(tsan_opts),
             "{RUN_UNDER_EXEC}": exec_cmd,
             "{SANITIZER_LIB_DIR}": sanitizer_lib_dir,
+            "{LIBCXX_LIB_DIR}": libcxx_lib_dir,
+            "{LIBCXX_BASENAME}": libcxx_basename,
         },
         is_executable = True,
     )
@@ -196,6 +211,7 @@ _sanitizer_wrapper_script = rule(
         "tsan_ignore_list": attr.label(allow_single_file = True),
         "run_under": attr.label(executable = True, cfg = "target"),
         "sanitizer_rt": attr.label_list(allow_files = True),
+        "libcxx_rt": attr.label(allow_files = True),
         "template": attr.label(
             default = Label("//cc/sanitizers:sanitizer_wrapper.sh.tpl"),
             allow_single_file = True,
