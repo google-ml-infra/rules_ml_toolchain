@@ -133,6 +133,7 @@ use_repo(
     "cuda_nvfatbin",
     "cuda_nvjitlink",
     "cuda_nvml",
+    "cuda_nvprune",
     "cuda_nvptxcompiler",
     "cuda_nvrtc",
     "cuda_nvtx",
