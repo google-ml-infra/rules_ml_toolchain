@@ -49,6 +49,107 @@ ROCM_TOOLS = {
 }
 
 # =============================================================================
+# Host LLVM selection: hermetic (@llvm_linux_x86_64) vs. system clang
+# (@local_llvm_linux_x86_64), picked with --@rules_ml_toolchain//common:enable_hermetic_cc
+# =============================================================================
+
+alias(
+    name = "_llvm_all",
+    actual = select({
+        "//common:is_hermetic_cc_enabled": "@llvm_linux_x86_64//:all",
+        "//conditions:default": "@local_llvm_linux_x86_64//:all",
+    }),
+)
+
+alias(
+    name = "_llvm_clang",
+    actual = select({
+        "//common:is_hermetic_cc_enabled": "@llvm_linux_x86_64//:clang",
+        "//conditions:default": "@local_llvm_linux_x86_64//:clang",
+    }),
+)
+
+alias(
+    name = "_llvm_clang++",
+    actual = select({
+        "//common:is_hermetic_cc_enabled": "@llvm_linux_x86_64//:clang++",
+        "//conditions:default": "@local_llvm_linux_x86_64//:clang++",
+    }),
+)
+
+alias(
+    name = "_llvm_ar",
+    actual = select({
+        "//common:is_hermetic_cc_enabled": "@llvm_linux_x86_64//:ar",
+        "//conditions:default": "@local_llvm_linux_x86_64//:ar",
+    }),
+)
+
+alias(
+    name = "_llvm_ld",
+    actual = select({
+        "//common:is_hermetic_cc_enabled": "@llvm_linux_x86_64//:ld",
+        "//conditions:default": "@local_llvm_linux_x86_64//:ld",
+    }),
+)
+
+alias(
+    name = "_llvm_strip",
+    actual = select({
+        "//common:is_hermetic_cc_enabled": "@llvm_linux_x86_64//:strip",
+        "//conditions:default": "@local_llvm_linux_x86_64//:strip",
+    }),
+)
+
+alias(
+    name = "_llvm_distro_libs",
+    actual = select({
+        "//common:is_hermetic_cc_enabled": "@llvm_linux_x86_64//:distro_libs",
+        "//conditions:default": "@local_llvm_linux_x86_64//:distro_libs",
+    }),
+)
+
+alias(
+    name = "_llvm_asan_ignorelist",
+    actual = select({
+        "//common:is_hermetic_cc_enabled": "@llvm_linux_x86_64//:asan_ignorelist",
+        "//conditions:default": "@local_llvm_linux_x86_64//:asan_ignorelist",
+    }),
+)
+
+alias(
+    name = "_llvm_compiler_incs",
+    actual = select({
+        "//common:is_hermetic_cc_enabled": "@llvm_linux_x86_64//:compiler_incs",
+        "//conditions:default": "@local_llvm_linux_x86_64//:compiler_incs",
+    }),
+)
+
+alias(
+    name = "_llvm_libclang_rt",
+    actual = select({
+        "//common:is_hermetic_cc_enabled": "@llvm_linux_x86_64//:libclang_rt",
+        "//conditions:default": "@local_llvm_linux_x86_64//:libclang_rt",
+    }),
+)
+
+alias(
+    name = "_llvm_rt_asan",
+    actual = select({
+        "//common:is_hermetic_cc_enabled": "@llvm_linux_x86_64//:rt_asan",
+        "//conditions:default": "@local_llvm_linux_x86_64//:rt_asan",
+    }),
+)
+
+alias(
+    name = "_llvm_rt_tsan",
+    actual = select({
+        "//common:is_hermetic_cc_enabled": "@llvm_linux_x86_64//:rt_tsan",
+        "//conditions:default": "@local_llvm_linux_x86_64//:rt_tsan",
+    }),
+)
+
+# =============================================================================
 # ROCm HIPcc Feature
 # =============================================================================
 
@@ -59,7 +160,7 @@ rocm_hipcc_feature(
     clang_version = hipcc_config().clang_version,
     enabled = True,
     hipcc_path = hipcc_config().hipcc_path,
-    host_compiler = "@llvm_linux_x86_64//:clang",
+    host_compiler = ":_llvm_clang",
     rocm_path = hipcc_config().rocm_path,
     rocm_toolkit = "@config_rocm_hipcc//rocm:toolchain_data",
     visibility = ["//visibility:public"],
@@ -116,11 +217,11 @@ cc_toolchain_import(
         # The sysroot C++ stdatomic.h wrapper uses #include_next to find clang's built-in stdatomic.h
         ":std_incs",
         # Hermetic LLVM headers
-        "@llvm_linux_x86_64//:compiler_incs",
+        ":_llvm_compiler_incs",
         "@sysroot_linux_x86_64//:sys_incs",
         ":std_libs",
         "@sysroot_linux_x86_64//:sys_libs",
-        "@llvm_linux_x86_64//:libclang_rt",
+        ":_llvm_libclang_rt",
     ],
     visibility = ["//visibility:public"],
 )
@@ -130,6 +231,22 @@ config_setting(
     flag_values = {
         "//common:stdlib": "libstdc++",
         "//common:static_libcxx": "True",
+    },
+)
+
+config_setting(
+    name = "is_libcxx_hermetic",
+    flag_values = {
+        "//common:stdlib": "libc++",
+        "//common:enable_hermetic_cc": "True",
+    },
+)
+
+config_setting(
+    name = "is_libcxx_local",
+    flag_values = {
+        "//common:stdlib": "libc++",
+        "//common:enable_hermetic_cc": "False",
     },
 )
 
@@ -160,16 +277,16 @@ cc_toolchain_import_feature(
 cc_toolchain_import(
     name = "asan_import",
     deps = [
-        "@llvm_linux_x86_64//:libclang_rt",
-        "@llvm_linux_x86_64//:rt_asan",
+        ":_llvm_libclang_rt",
+        ":_llvm_rt_asan",
     ],
 )
 
 cc_toolchain_import(
     name = "tsan_import",
     deps = [
-        "@llvm_linux_x86_64//:libclang_rt",
-        "@llvm_linux_x86_64//:rt_tsan",
+        ":_llvm_libclang_rt",
+        ":_llvm_rt_tsan",
     ],
 )
 
@@ -216,7 +333,7 @@ filegroup(
         ":rocm_toolkit_files",
         ":startup_libs",
         ":wrappers",
-        "@llvm_linux_x86_64//:all",
+        ":_llvm_all",
     ],
 )
 
@@ -229,10 +346,10 @@ filegroup(
         ":imports",
         ":rocm_toolkit_files",
         ":wrappers",
-        "@llvm_linux_x86_64//:clang",
-        "@llvm_linux_x86_64//:clang++",
-        "@llvm_linux_x86_64//:distro_libs",
-        "@llvm_linux_x86_64//:asan_ignorelist",
+        ":_llvm_clang",
+        ":_llvm_clang++",
+        ":_llvm_distro_libs",
+        ":_llvm_asan_ignorelist",
         "//common:sanitizers_compile_ignorelist",
     ],
 )
@@ -246,8 +363,8 @@ filegroup(
         ":startup_libs",
         ":wrappers",
         "//cc/rocm/features:global_symbol_version_script",
-        "@llvm_linux_x86_64//:distro_libs",
-        "@llvm_linux_x86_64//:ld",
+        ":_llvm_distro_libs",
+        ":_llvm_ld",
     ],
 )
 
@@ -257,8 +374,8 @@ filegroup(
     srcs = [
         ":rocm_toolkit_files",
         ":wrappers",
-        "@llvm_linux_x86_64//:ar",
-        "@llvm_linux_x86_64//:distro_libs",
+        ":_llvm_ar",
+        ":_llvm_distro_libs",
     ],
 )
 
@@ -267,8 +384,8 @@ filegroup(
     name = "strip",
     srcs = [
         ":wrappers",
-        "@llvm_linux_x86_64//:distro_libs",
-        "@llvm_linux_x86_64//:strip",
+        ":_llvm_distro_libs",
+        ":_llvm_strip",
     ],
 )
 
@@ -341,13 +458,13 @@ FEATURES_ESSENTIAL = [
 
 cc_toolchain_config(
     name = "config",
-    archiver = "@llvm_linux_x86_64//:ar",
-    c_compiler = "@llvm_linux_x86_64//:clang",
-    cc_compiler = "@llvm_linux_x86_64//:clang++",
+    archiver = ":_llvm_ar",
+    c_compiler = ":_llvm_clang",
+    cc_compiler = ":_llvm_clang++",
     compiler_features = FEATURES_ESSENTIAL,
     cxx_builtin_include_directories = [],
-    linker = "@llvm_linux_x86_64//:ld",
-    strip_tool = "@llvm_linux_x86_64//:strip",
+    linker = ":_llvm_ld",
+    strip_tool = ":_llvm_strip",
     target_cpu = "x86_64",
     target_system_name = "local",
     tool_paths = ROCM_TOOLS,
@@ -368,11 +485,12 @@ cc_toolchain(
     toolchain_identifier = "toolchain_linux_x86_64_linux_x86_64_rocm_id",
 )
 
-# Aliases to select between libc++ and libstdc++
+# Aliases to select between libc++ (hermetic or local LLVM) and libstdc++
 alias(
     name = "std_incs",
     actual = select({
-        "//common:is_stdlib_libcxx": "@llvm_linux_x86_64//:std_incs",
+        ":is_libcxx_hermetic": "@llvm_linux_x86_64//:std_incs",
+        ":is_libcxx_local": "@local_llvm_linux_x86_64//:std_incs",
         "//conditions:default": "@sysroot_linux_x86_64//:std_incs",
     }),
 )
@@ -380,7 +498,8 @@ alias(
 alias(
     name = "std_libs",
     actual = select({
-        "//common:is_stdlib_libcxx": "@llvm_linux_x86_64//:std_libs",
+        ":is_libcxx_hermetic": "@llvm_linux_x86_64//:std_libs",
+        ":is_libcxx_local": "@local_llvm_linux_x86_64//:std_libs",
         "//conditions:default": "@sysroot_linux_x86_64//:std_libs",
     }),
 )

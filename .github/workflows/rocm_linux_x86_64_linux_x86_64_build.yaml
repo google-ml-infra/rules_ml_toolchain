@@ -96,3 +96,16 @@ jobs:
             --define=using_rocm=true \
             //gpu/rocm/tests:all //cc/tests/cpu:all
 
+      - name: Test host (CPU) code compilation with non-hermetic (system clang) ROCm toolchain
+        run: |
+          # The container's clang-18 package (apt.llvm.org) doesn't install lld by
+          # default; ld must be lld specifically (see cc/llvms/local/local_llvm_configure.bzl).
+          apt-get update -qq && apt-get install -y -qq lld-18
+          bazel test --cxxopt="-std=c++17" --color=yes \
+            --config=rocm \
+            --repo_env=TF_ROCM_AMDGPU_TARGETS="gfx908" \
+            --define=using_rocm=true \
+            --@rules_ml_toolchain//common:enable_hermetic_cc=False \
+            --repo_env=CLANG_COMPILER_PATH=/usr/bin/clang-18 \
+            //cc/tests/cpu:all
+
