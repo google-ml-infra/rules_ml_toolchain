@@ -145,16 +145,3 @@ jobs:
             --test_output=errors \
             //cc/tests/cpu:hello_world_test \
             //cc/libcxx/tests:runtime_test
-
-      - name: "Bzlmod. libcxx_wrapper no-op under default libstdc++ | Testing..."
-        run: |
-          bazel test --config=bzlmod \
-            --config=libcxx_dynamic \
-            --cxxopt="-std=c++20" \
-            --repo_env=LLVM_VERSION=22 \
-            --repo_env=SYSROOT_DIST=linux_glibc_2_31 \
-            --run_under=//cc/libcxx:libcxx_wrapper \
-            --color=yes \
-            --verbose_failures \
-            --test_output=errors \
-            //cc/tests/cpu:hello_world_test

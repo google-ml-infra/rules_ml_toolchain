@@ -229,9 +229,7 @@ def _hermetic_libcxx_so_impl(ctx):
     # inside action sandboxes with linkstatic=True, where cc_runtimes_toolchain
     # returns empty runtimes. Symlink only the static archives into an isolated
     # directory (without any .so files) so exec tools remain self-contained,
-    # while still exposing so_versioned via DefaultInfo so libcxx_runtime_lib
-    # and libcxx_shared_runtime can resolve it in exec configurations (e.g. for
-    # --run_under wrappers during cross-compilation).
+    # while still exposing so_versioned via DefaultInfo.
     if ctx.configuration.is_tool_configuration():
         exec_libcxx_a = ctx.actions.declare_file(ctx.label.name + "_exec/libc++.a")
         exec_libcxxabi_a = ctx.actions.declare_file(ctx.label.name + "_exec/libc++abi.a")
@@ -446,8 +444,7 @@ toolchain dependency cycles.
 def _cc_runtimes_toolchain_impl(ctx):
     # Keep exec-configuration build tools (e.g. protoc) statically linked and
     # self-contained by returning empty runtimes in tool configurations, while
-    # still exposing shared_lib for libcxx_shared_runtime (e.g. --run_under
-    # wrappers).
+    # still exposing shared_lib for libcxx_shared_runtime.
     if ctx.configuration.is_tool_configuration():
         runtimes = []
         copts = []

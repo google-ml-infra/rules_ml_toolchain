@@ -125,16 +125,3 @@ jobs:
 
       # Note: --config=asan is omitted because hermetic ASan is only supported
       # on Linux x86_64 targets (linux_x86_64_linux_aarch64 has no asan feature).
-
-      - name: "Bzlmod. libcxx_wrapper no-op under default libstdc++ | Building..."
-        run: |
-          bazel build --config=bzlmod \
-            --platforms=//common:linux_aarch64 \
-            --config=libcxx_dynamic \
-            --cxxopt="-std=c++20" \
-            --repo_env=LLVM_VERSION=22 \
-            --repo_env=SYSROOT_DIST=linux_glibc_2_27 \
-            --run_under=//cc/libcxx:libcxx_wrapper \
-            --color=yes \
-            --verbose_failures \
-            //cc/tests/cpu:hello_world_test
