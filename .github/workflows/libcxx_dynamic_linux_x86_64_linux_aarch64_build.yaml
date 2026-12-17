@@ -12,6 +12,13 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+# ==============================================================================
+# NOTE: All steps in this workflow use `bazel build` (not `bazel test`) because
+# this job cross-compiles Linux aarch64 targets on an x86_64 runner, where
+# aarch64 binaries cannot be executed. Runtime tests run natively in
+# libcxx_dynamic_linux_aarch64_linux_aarch64_tests.yaml.
+# ==============================================================================
+
 name: CI - Dynamic libc++ Linux x86_64 -> Linux aarch64 build
 
 on:
@@ -54,8 +61,6 @@ jobs:
         with:
           persist-credentials: false
 
-      # Build-only: this job cross-compiles aarch64 targets on an x86_64 runner, so the binaries
-      # cannot be executed here (runtime tests run natively in libcxx_dynamic_linux_aarch64_linux_aarch64_tests.yaml).
       - name: "Dynamic libc++ | Building..."
         run: |
           bazel build --platforms=//common:linux_aarch64 \
