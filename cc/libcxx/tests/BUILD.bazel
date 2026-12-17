@@ -65,6 +65,8 @@ cc_import(
     target_compatible_with = ["@platforms//os:linux"],
 )
 
+# Verifies cross-DSO exceptions, RTLD_GLOBAL libstdc++.so.6 coexistence,
+# operator new/delete interposition, and runfiles/RPATH loading of libc++_hermetic.so.X.
 cc_test(
     name = "runtime_test",
     srcs = ["runtime_test.cc"],
@@ -72,6 +74,8 @@ cc_test(
     deps = [":thrower_import"],
 )
 
+# Verifies ELF contracts on libc++_hermetic.so.X and consumers: custom SONAME,
+# private symbol versioning (with unversioned WEAK new/delete), and no system C++ runtime leaks.
 py_test(
     name = "symbol_version_test",
     srcs = ["symbol_version_test.py"],

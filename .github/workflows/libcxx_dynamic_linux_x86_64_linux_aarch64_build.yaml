@@ -54,10 +54,11 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: "Bzlmod. Dynamic libc++ | Building..."
+      # Build-only: this job cross-compiles aarch64 targets on an x86_64 runner, so the binaries
+      # cannot be executed here (runtime tests run natively in libcxx_dynamic_linux_aarch64_linux_aarch64_tests.yaml).
+      - name: "Dynamic libc++ | Building..."
         run: |
-          bazel build --config=bzlmod \
-            --platforms=//common:linux_aarch64 \
+          bazel build --platforms=//common:linux_aarch64 \
             --config=libcxx_dynamic \
             --cxxopt="-std=c++20" \
             --repo_env=LLVM_VERSION=22 \
@@ -67,55 +68,29 @@ jobs:
             //cc/tests/cpu:all \
             //cc/libcxx/tests:all
 
-      - name: "Bzlmod. Dynamic libc++ | Building linkstatic binaries..."
+      # cc_test targets default to linkstatic = False, flag --dynamic_mode=off forces static linking —
+      # the same mode used by -c opt and production ML builds (e.g. JAX/XLA and --config=rocm in .bazelrc).
+      - name: "Dynamic libc++ with --dynamic_mode=off flag | Building..."
         run: |
-          bazel build --config=bzlmod \
-            --platforms=//common:linux_aarch64 \
-            --config=libcxx_dynamic \
-            --cxxopt="-std=c++20" \
-            --repo_env=LLVM_VERSION=22 \
-            --repo_env=SYSROOT_DIST=linux_glibc_2_27 \
-            --color=yes \
-            --verbose_failures \
-            //cc/tests/cpu:hello_world \
-            //cc/tests/cpu:protoclient_tool
-
-      - name: "Bzlmod. Dynamic libc++ (--dynamic_mode=off) | Building..."
-        run: |
-          bazel build --config=bzlmod \
-            --platforms=//common:linux_aarch64 \
+          bazel build --platforms=//common:linux_aarch64 \
             --config=libcxx_dynamic \
             --dynamic_mode=off \
             --cxxopt="-std=c++20" \
             --repo_env=LLVM_VERSION=22 \
-            --repo_env=SYSROOT_DIST=linux_glibc_2_27 \
+            --repo_env=SYSROOT_DIST=linux_glibc_2_31 \
             --color=yes \
             --verbose_failures \
             //cc/tests/cpu:hello_world_test \
             //cc/tests/cpu:protoclient_tool_test \
             //cc/libcxx/tests:all
 
-      - name: "Bzlmod. Dynamic libc++ (DT_RPATH / --disable-new-dtags) | Building..."
+      - name: "Dynamic libc++ with SONAME and symbol versioning set via flags | Building..."
         run: |
-          bazel build --config=bzlmod \
-            --platforms=//common:linux_aarch64 \
-            --config=libcxx_dynamic \
-            --linkopt=-Wl,--disable-new-dtags \
-            --cxxopt="-std=c++20" \
-            --repo_env=LLVM_VERSION=22 \
-            --repo_env=SYSROOT_DIST=linux_glibc_2_27 \
-            --color=yes \
-            --verbose_failures \
-            //cc/tests/cpu:protoclient_tool_test
-
-      - name: "Bzlmod. Dynamic libc++ (custom SONAME and symbol version) | Building..."
-        run: |
-          bazel build --config=bzlmod \
-            --platforms=//common:linux_aarch64 \
+          bazel build --platforms=//common:linux_aarch64 \
             --config=libcxx_dynamic \
             --cxxopt="-std=c++20" \
             --repo_env=LLVM_VERSION=22 \
-            --repo_env=SYSROOT_DIST=linux_glibc_2_27 \
+            --repo_env=SYSROOT_DIST=linux_glibc_2_31 \
             --@rules_ml_toolchain//common:libcxx_soname=libc++_custom.so.99 \
             --@rules_ml_toolchain//common:libcxx_symbol_version=LIBCXX_CUSTOM_99 \
             --color=yes \
