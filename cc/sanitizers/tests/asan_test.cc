@@ -31,3 +31,9 @@ TEST(SanitizersTest, SanitizersTest) {
         trigger_use_after_free();
     }, "AddressSanitizer: heap-use-after-free");
 }
+
+TEST(SanitizersTest, SkipsSanitizationWhenIgnorelisted) {
+  // Verify execution succeeds cleanly without an ASan abort when
+  // compiled with the ignorelist flag covering trigger_use_after_free().
+  trigger_use_after_free();
+}
