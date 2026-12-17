@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="rules_ml_toolchain Fortran logo">
+  <!-- Hermetic jar outline -->
+  <path
+    d="M 140 100
+       L 140 128
+       C 140 144 108 156 108 188
+       L 108 412
+       A 34 34 0 0 0 142 446
+       L 370 446
+       A 34 34 0 0 0 404 412
+       L 404 188
+       C 404 156 372 144 372 128
+       L 372 100"
+    fill="none"
+    stroke="#6C7D94"
+    stroke-width="14"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+  <!-- Right-side hermetic clasp notch on jar neck -->
+  <rect x="373" y="117" width="16" height="13" rx="3" fill="#6C7D94" />
+  <!-- Flat pill lid -->
+  <rect x="118" y="60" width="276" height="44" rx="14" fill="#6C7D94" />
+
+  <!-- Fortran single-component fill -->
+  <rect x="129" y="171" width="254" height="254" rx="14" fill="#734F96" />
+  <!-- Bold slab-serif white F (optically centered at 256, 298) -->
+  <g fill="#FFFFFF" transform="translate(4 0)">
+    <rect x="205" y="228" width="32" height="142" rx="2" />
+    <rect x="191" y="220" width="124" height="26" rx="3" />
+    <rect x="293" y="220" width="22" height="44" rx="3" />
+    <rect x="225" y="285" width="70" height="24" rx="2" />
+    <rect x="276" y="275" width="20" height="44" rx="3" />
+    <rect x="191" y="354" width="66" height="22" rx="3" />
+  </g>
+</svg>

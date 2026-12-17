@@ -1,0 +1,88 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="rules_ml_toolchain logo">
+  <!-- Hermetic jar outline -->
+  <path
+    d="M 140 100
+       L 140 128
+       C 140 144 108 156 108 188
+       L 108 412
+       A 34 34 0 0 0 142 446
+       L 370 446
+       A 34 34 0 0 0 404 412
+       L 404 188
+       C 404 156 372 144 372 128
+       L 372 100"
+    fill="none"
+    stroke="#E2E8F0"
+    stroke-width="14"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+  <!-- Right-side hermetic clasp notch on jar neck -->
+  <rect x="373" y="117" width="16" height="13" rx="3" fill="#E2E8F0" />
+  <!-- Flat pill lid -->
+  <rect x="118" y="60" width="276" height="44" rx="14" fill="#E2E8F0" />
+
+  <!-- Python layer (top) -->
+  <rect x="129" y="171" width="254" height="120" rx="14" fill="#FFD43B" />
+  <g fill="#1E4D7B">
+    <!-- Grounded tail sweeping up into upright arch -->
+    <path
+      d="M 185.5 265
+         L 281.5 265
+         C 307.5 265 309.5 235 285.5 235
+         L 257.5 235
+         C 235.5 235 235.5 201 263.5 201
+         L 297.5 201"
+      fill="none"
+      stroke="#1E4D7B"
+      stroke-width="18"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+    />
+    <!-- Tapered tail on left -->
+    <path d="M 189.5 256 L 167.5 270 C 165.5 271.5 166.5 274 169.5 274 L 189.5 274 Z" />
+    <!-- Sculpted head facing right -->
+    <path
+      d="M 287.5 192
+         C 297.5 187.5 311.5 188 321.5 193.5
+         C 328.5 197.5 330.5 201.5 329.5 205
+         C 327.5 210 317.5 213.5 305.5 213
+         C 296.5 212.5 290.5 210 287.5 208.5 Z"
+    />
+    <!-- Forked tongue -->
+    <path
+      d="M 327.5 202.5 L 340.5 202.5 M 340.5 202.5 L 345.5 197 M 340.5 202.5 L 345.5 208"
+      fill="none"
+      stroke="#1E4D7B"
+      stroke-width="4.2"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+    />
+    <!-- Crisp eye dot -->
+    <circle cx="312.5" cy="199" r="3.5" fill="#FFFFFF" />
+  </g>
+
+  <!-- C++ layer (bottom-left) -->
+  <rect x="129" y="305" width="120" height="120" rx="14" fill="#00599C" />
+  <g fill="#FFFFFF">
+    <path d="M 179.5 349.5 A 19 21 0 1 0 179.5 380.5" fill="none" stroke="#FFFFFF" stroke-width="11" stroke-linecap="butt" />
+    <rect x="195.75" y="353" width="6.5" height="24" rx="1.5" />
+    <rect x="187" y="361.75" width="24" height="6.5" rx="1.5" />
+    <rect x="222.75" y="353" width="6.5" height="24" rx="1.5" />
+    <rect x="214" y="361.75" width="24" height="6.5" rx="1.5" />
+  </g>
+
+  <!-- CUDA / GPU layer (bottom-right) -->
+  <rect x="263" y="305" width="120" height="120" rx="14" fill="#76B900" />
+  <g stroke="#FFFFFF" stroke-linecap="round" fill="none">
+    <rect x="300" y="342" width="46" height="46" rx="8" stroke-width="12" />
+    <line x1="312" y1="324" x2="312" y2="337" stroke-width="8.5" />
+    <line x1="334" y1="324" x2="334" y2="337" stroke-width="8.5" />
+    <line x1="312" y1="393" x2="312" y2="406" stroke-width="8.5" />
+    <line x1="334" y1="393" x2="334" y2="406" stroke-width="8.5" />
+    <line x1="282" y1="354" x2="295" y2="354" stroke-width="8.5" />
+    <line x1="282" y1="376" x2="295" y2="376" stroke-width="8.5" />
+    <line x1="351" y1="354" x2="364" y2="354" stroke-width="8.5" />
+    <line x1="351" y1="376" x2="364" y2="376" stroke-width="8.5" />
+  </g>
+</svg>
