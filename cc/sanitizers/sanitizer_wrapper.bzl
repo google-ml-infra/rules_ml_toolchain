@@ -78,7 +78,6 @@ def sanitizer_wrapper(
     script_tags = list(tags) if tags else []
     if "manual" not in script_tags:
         script_tags.append("manual")
-
     _sanitizer_wrapper_script(
         name = script_name,
         asan_options = asan_options,
