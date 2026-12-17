@@ -12,19 +12,18 @@
        C 404 156 372 144 372 128
        L 372 100"
     fill="none"
-    stroke="#1E293B"
+    stroke="#6C7D94"
     stroke-width="14"
     stroke-linecap="round"
     stroke-linejoin="round"
   />
   <!-- Right-side hermetic clasp notch on jar neck -->
-  <rect x="373" y="117" width="16" height="13" rx="3" fill="#1E293B" />
+  <rect x="373" y="117" width="16" height="13" rx="3" fill="#6C7D94" />
   <!-- Flat pill lid -->
-  <rect x="118" y="60" width="276" height="44" rx="14" fill="#1E293B" />
+  <rect x="118" y="60" width="276" height="44" rx="14" fill="#6C7D94" />
 
   <!-- CUDA / GPU single-component fill -->
   <rect x="129" y="171" width="254" height="254" rx="14" fill="#76B900" />
-  <!-- Minimalist 8-pin white GPU chip (centered at 256, 298) -->
   <g stroke="#FFFFFF" stroke-linecap="round" fill="none" transform="translate(256 298) scale(1.82) translate(-323 -365)">
     <rect x="300" y="342" width="46" height="46" rx="8" stroke-width="12" />
     <line x1="312" y1="324" x2="312" y2="337" stroke-width="8.5" />

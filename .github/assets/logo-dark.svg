@@ -65,14 +65,7 @@
   <!-- C++ layer (bottom-left) -->
   <rect x="129" y="305" width="120" height="120" rx="14" fill="#00599C" />
   <g fill="#FFFFFF">
-    <path
-      d="M 179.5 349.5
-         A 19 21 0 1 0 179.5 380.5"
-      fill="none"
-      stroke="#FFFFFF"
-      stroke-width="11"
-      stroke-linecap="butt"
-    />
+    <path d="M 179.5 349.5 A 19 21 0 1 0 179.5 380.5" fill="none" stroke="#FFFFFF" stroke-width="11" stroke-linecap="butt" />
     <rect x="195.75" y="353" width="6.5" height="24" rx="1.5" />
     <rect x="187" y="361.75" width="24" height="6.5" rx="1.5" />
     <rect x="222.75" y="353" width="6.5" height="24" rx="1.5" />

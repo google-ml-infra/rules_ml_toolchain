@@ -24,7 +24,6 @@
 
   <!-- CUDA / GPU single-component fill -->
   <rect x="129" y="171" width="254" height="254" rx="14" fill="#76B900" />
-  <!-- Minimalist 8-pin white GPU chip (centered at 256, 298) -->
   <g stroke="#FFFFFF" stroke-linecap="round" fill="none" transform="translate(256 298) scale(1.82) translate(-323 -365)">
     <rect x="300" y="342" width="46" height="46" rx="8" stroke-width="12" />
     <line x1="312" y1="324" x2="312" y2="337" stroke-width="8.5" />
