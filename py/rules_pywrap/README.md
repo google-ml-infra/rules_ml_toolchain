@@ -1,4 +1,11 @@
-# Pywrap Rules
+<h1>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="../../.github/assets/logo-python-dark.svg">
+    <source media="(prefers-color-scheme: light)" srcset="../../.github/assets/logo-python-light.svg">
+    <img alt="rules_ml_toolchain Python" src="../../.github/assets/logo-python-light.svg" width="124" align="absmiddle">
+  </picture>
+  Pywrap Rules
+</h1>
 
 ## Overview
 The purpose of Pywrap rules is to automate creation of Python bindings (calling

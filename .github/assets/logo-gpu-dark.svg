@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="rules_ml_toolchain GPU logo">
+  <!-- Hermetic jar outline -->
+  <path
+    d="M 140 100
+       L 140 128
+       C 140 144 108 156 108 188
+       L 108 412
+       A 34 34 0 0 0 142 446
+       L 370 446
+       A 34 34 0 0 0 404 412
+       L 404 188
+       C 404 156 372 144 372 128
+       L 372 100"
+    fill="none"
+    stroke="#E2E8F0"
+    stroke-width="14"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+  <!-- Right-side hermetic clasp notch on jar neck -->
+  <rect x="373" y="117" width="16" height="13" rx="3" fill="#E2E8F0" />
+  <!-- Flat pill lid -->
+  <rect x="118" y="60" width="276" height="44" rx="14" fill="#E2E8F0" />
+
+  <!-- CUDA / GPU single-component fill -->
+  <rect x="129" y="171" width="254" height="254" rx="14" fill="#76B900" />
+  <!-- Minimalist 8-pin white GPU chip (centered at 256, 298) -->
+  <g stroke="#FFFFFF" stroke-linecap="round" fill="none" transform="translate(256 298) scale(1.82) translate(-323 -365)">
+    <rect x="300" y="342" width="46" height="46" rx="8" stroke-width="12" />
+    <line x1="312" y1="324" x2="312" y2="337" stroke-width="8.5" />
+    <line x1="334" y1="324" x2="334" y2="337" stroke-width="8.5" />
+    <line x1="312" y1="393" x2="312" y2="406" stroke-width="8.5" />
+    <line x1="334" y1="393" x2="334" y2="406" stroke-width="8.5" />
+    <line x1="282" y1="354" x2="295" y2="354" stroke-width="8.5" />
+    <line x1="282" y1="376" x2="295" y2="376" stroke-width="8.5" />
+    <line x1="351" y1="354" x2="364" y2="354" stroke-width="8.5" />
+    <line x1="351" y1="376" x2="364" y2="376" stroke-width="8.5" />
+  </g>
+</svg>
