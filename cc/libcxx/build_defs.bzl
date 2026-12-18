@@ -409,14 +409,20 @@ def _libcxx_runtime_lib_impl(ctx):
         requested_features = ctx.features,
         unsupported_features = ctx.disabled_features,
     )
+
     # Expose only dynamic_library (no static_library/pic_static_library) so
     # rules_cc links libc++_hermetic.so.X, emits its _solib_* RPATH, and stages
     # it into *.runfiles even when linkstatic = True or --dynamic_mode=off.
+    # Use dynamic_library_symlink_path = so_file.basename so the symlink is
+    # placed directly at _solib_<cpu>/libc++_hermetic.so.X rather than inside
+    # a mangled subdirectory, keeping RPATHs clean and compatible with tools
+    # that scan _solib_* directories.
     library_to_link = cc_common.create_library_to_link(
         actions = ctx.actions,
         feature_configuration = feature_configuration,
         cc_toolchain = cc_toolchain,
         dynamic_library = so_file,
+        dynamic_library_symlink_path = so_file.basename,
     )
     linker_input = cc_common.create_linker_input(
         owner = ctx.label,
