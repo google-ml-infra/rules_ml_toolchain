@@ -277,6 +277,8 @@ filegroup(
 # =============================================================================
 
 FEATURES_ESSENTIAL = [
+    "//cc/features:include_paths",
+    "//cc/features:external_include_paths",
     # Conditional hermetic libraries (disabled by default for XLA)
     ":hermetic_libraries_conditional",
     # Library imports

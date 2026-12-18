@@ -41,7 +41,7 @@ jobs:
         job_info: [
           {
             runner: "linux-arm64-c4a-16",
-            container: "us-docker.pkg.dev/ml-oss-artifacts-published/ml-public-container/ml-build-arm64@sha256:1ee5aed2974d479c82125d1e5f91fb985a44bb5363bbff76048f265be95f0051",
+            container: "us-docker.pkg.dev/ml-oss-artifacts-published/ml-public-container/ml-build-arm64@sha256:2ee6dbe4daac95dc5f68677213ffebf1994cb81f85705ba67e335ba47c9486d0",
           },
         ]
     # Use self-hosted runners. For a Linux runner, a corresponding container image used for the

@@ -1,4 +1,11 @@
-# Hermetic Fortran Toolchains for ML
+<h1>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="../.github/assets/logo-fortran-dark.svg">
+    <source media="(prefers-color-scheme: light)" srcset="../.github/assets/logo-fortran-light.svg">
+    <img alt="rules_ml_toolchain Fortran" src="../.github/assets/logo-fortran-light.svg" width="124" align="absmiddle">
+  </picture>
+  Hermetic Fortran Toolchains for ML
+</h1>
 
 This package provides hermetic `flang` toolchains for building Fortran targets and mixed Fortran/C/C++ libraries (such as BLAS and LAPACK) in ML projects, designed to work with [`rules_fortran`](https://github.com/miinso/rules_fortran).
 

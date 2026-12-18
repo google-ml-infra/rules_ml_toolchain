@@ -1,4 +1,11 @@
-# Hermetic CUDA, CUDNN, NCCL and NVSHMEM overview
+<h1>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="../.github/assets/logo-gpu-dark.svg">
+    <source media="(prefers-color-scheme: light)" srcset="../.github/assets/logo-gpu-light.svg">
+    <img alt="rules_ml_toolchain GPU" src="../.github/assets/logo-gpu-light.svg" width="124" align="absmiddle">
+  </picture>
+  Hermetic CUDA, CUDNN, NCCL and NVSHMEM overview
+</h1>
 
 Hermetic CUDA/CUDNN/NCCL/NVSHMEM use specific downloadable redistribution
 versions instead of the user’s locally installed packages. Bazel will download

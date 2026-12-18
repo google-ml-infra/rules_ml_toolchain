@@ -1,4 +1,11 @@
-# Hermetic C++ Toolchains for ML
+<h1>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="../.github/assets/logo-cc-dark.svg">
+    <source media="(prefers-color-scheme: light)" srcset="../.github/assets/logo-cc-light.svg">
+    <img alt="rules_ml_toolchain C++" src="../.github/assets/logo-cc-light.svg" width="124" align="absmiddle">
+  </picture>
+  Hermetic C++ Toolchains for ML
+</h1>
 
 This package provides Bazel rules and hermetic LLVM/Clang C++ toolchains and sysroots for building C++ targets across Linux (`x86_64`, `aarch64`), macOS (`aarch64`), and Windows (`x86_64`).
 
