@@ -260,6 +260,25 @@ UMD version should be compatible with KMD and CUDA Runtime versions.
 - UMD and CUDA Runtime versions compatibility is described in
   [NVIDIA documentation](https://docs.nvidia.com/cuda/cuda-toolkit-release-notes/index.html#id6).
 
+### Configure hermetic cuBLAS
+
+cuBLAS comes from the CUDA redistribution named by the environment variable
+`HERMETIC_CUDA_CUBLAS_VERSION`. If it is not set, cuBLAS comes from the
+`HERMETIC_CUDA_VERSION` redistribution.
+
+For example, the parameters below build with CUDA toolkit 13.1.0 and cuBLAS
+13.11, from CUDA 13.5.1:
+
+```
+bazel build --repo_env=HERMETIC_CUDA_VERSION=13.1.0 \
+  --repo_env=HERMETIC_CUDA_CUBLAS_VERSION=13.5.1 \
+  ... \
+  -- \
+  <target>
+```
+
+The cuBLAS major version must match the CUDA toolkit's.
+
 ### Configure hermetic NVSHMEM
 
 1. In the downstream project dependent on `rules_ml_toolchain`, add the

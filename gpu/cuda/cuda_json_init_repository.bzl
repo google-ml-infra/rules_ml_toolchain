@@ -43,9 +43,15 @@ load(
     _cuda_umd_redistributions = "CUDA_UMD_REDISTRIBUTIONS",
 )
 
+load(
+    "@cuda_cublas_redist_json//:distributions.bzl",
+    _cuda_cublas_redistributions = "CUDA_CUBLAS_REDISTRIBUTIONS",
+)
+
 _cuda_redistributions_updated = dict(
     _cuda_redistributions,
     cuda_cccl = _cuda_redistributions.get("cuda_cccl", _cuda_redistributions.get("cccl", {})),
+    libcublas = _cuda_cublas_redistributions.get("libcublas", _cuda_redistributions.get("libcublas", {})),
     nvidia_driver = _cuda_umd_redistributions.get("nvidia_driver", {}),
 )
 
@@ -95,6 +101,20 @@ def cuda_json_init_repository(
         mirrored_tars_json_dict = mirrored_tars_cuda_json_dict,
         redist_version_env_vars = [
             "HERMETIC_CUDA_UMD_VERSION",
+            "HERMETIC_CUDA_VERSION",
+            "TF_CUDA_VERSION",
+        ],
+        local_path_env_var = "LOCAL_CUDA_PATH",
+        use_tar_file_env_var = "USE_CUDA_TAR_ARCHIVE_FILES",
+    )
+
+    json_init_repository(
+        name = "cuda_cublas_redist_json",
+        toolkit_name = "CUDA_CUBLAS",
+        json_dict = cuda_json_dict,
+        mirrored_tars_json_dict = mirrored_tars_cuda_json_dict,
+        redist_version_env_vars = [
+            "HERMETIC_CUDA_CUBLAS_VERSION",
             "HERMETIC_CUDA_VERSION",
             "TF_CUDA_VERSION",
         ],
