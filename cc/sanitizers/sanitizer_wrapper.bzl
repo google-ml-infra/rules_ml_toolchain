@@ -87,6 +87,7 @@ def sanitizer_wrapper(
         tsan_ignore_list = tsan_ignore_list,
         run_under = run_under,
         sanitizer_rt = sanitizer_rt,
+        llvm_symbolizer = llvm_symbolizer,
         tags = script_tags,
     )
 
@@ -155,6 +156,12 @@ def _sanitizer_wrapper_script_impl(ctx):
             sanitizer_lib_dir = "/".join(get_runfiles_path(f).split("/")[:-1])
             break
 
+    symbolizer_path = ""
+    for f in ctx.files.llvm_symbolizer:
+        if f.basename.startswith("llvm-symbolizer"):
+            symbolizer_path = get_runfiles_path(f)
+            break
+
     # Build exec command
     if ctx.attr.run_under:
         # For executables, use the executable's runfiles path
@@ -180,6 +187,7 @@ def _sanitizer_wrapper_script_impl(ctx):
             "{TSAN_BASE_OPTIONS}": ":".join(tsan_opts),
             "{RUN_UNDER_EXEC}": exec_cmd,
             "{SANITIZER_LIB_DIR}": sanitizer_lib_dir,
+            "{SYMBOLIZER_PATH}": symbolizer_path,
         },
         is_executable = True,
     )
@@ -196,6 +204,7 @@ _sanitizer_wrapper_script = rule(
         "tsan_ignore_list": attr.label(allow_single_file = True),
         "run_under": attr.label(executable = True, cfg = "target"),
         "sanitizer_rt": attr.label_list(allow_files = True),
+        "llvm_symbolizer": attr.label(allow_files = True, mandatory = True),
         "template": attr.label(
             default = Label("//cc/sanitizers:sanitizer_wrapper.sh.tpl"),
             allow_single_file = True,

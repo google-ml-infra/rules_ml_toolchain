@@ -2,9 +2,12 @@
 set -euo pipefail
 
 wrapper_runfiles="${RUNFILES_DIR:-$0.runfiles}"
-symbolizer=$(find -L "${wrapper_runfiles}" -path "*/llvm*/bin/llvm-symbolizer" -type f 2>/dev/null | head -n 1)
-
-[ -z "${symbolizer}" ] && echo "Warning: llvm-symbolizer not found in runfiles" >&2
+symbolizer_path="{SYMBOLIZER_PATH}"
+symbolizer="${symbolizer_path:+${wrapper_runfiles}/${symbolizer_path}}"
+if [ -z "${symbolizer}" ] || [ ! -x "${symbolizer}" ]; then
+  echo "Warning: llvm-symbolizer not found in runfiles${symbolizer:+ at ${symbolizer}}" >&2
+  symbolizer=""
+fi
 
 # Dynamic sanitizer builds need libclang_rt.{asan,tsan,...}.so on the loader
 # path; it ships via sanitizer_rt as a runfile (by default, automatically
