@@ -47,14 +47,14 @@ cc_library(
     name = "thrower",
     srcs = ["thrower.cc"],
     hdrs = ["thrower.h"],
-    target_compatible_with = ["@platforms//os:linux"],
+    target_compatible_with = _LINUX_DYNAMIC_LIBCXX_COMPAT,
     alwayslink = True,
 )
 
 cc_binary(
     name = "thrower_so",
     linkshared = True,
-    target_compatible_with = ["@platforms//os:linux"],
+    target_compatible_with = _LINUX_DYNAMIC_LIBCXX_COMPAT,
     deps = [":thrower"],
 )
 
@@ -62,22 +62,25 @@ cc_import(
     name = "thrower_import",
     hdrs = ["thrower.h"],
     shared_library = ":thrower_so",
-    target_compatible_with = ["@platforms//os:linux"],
+    target_compatible_with = _LINUX_DYNAMIC_LIBCXX_COMPAT,
 )
 
-# Verifies cross-DSO exceptions, RTLD_GLOBAL libstdc++.so.6 coexistence,
-# operator new/delete interposition, and runfiles/RPATH loading of libc++_hermetic.so.X.
+# Verifies cross-DSO exceptions, strict DSO/libc++ operator new/delete interposition,
+# and runfiles/RPATH loading of libc++_hermetic.so.X.
 cc_test(
     name = "runtime_test",
+    size = "small",
     srcs = ["runtime_test.cc"],
-    target_compatible_with = ["@platforms//os:linux"],
+    target_compatible_with = _LINUX_DYNAMIC_LIBCXX_COMPAT,
     deps = [":thrower_import"],
 )
 
-# Verifies ELF contracts on libc++_hermetic.so.X and consumers: custom SONAME,
-# private symbol versioning (with unversioned WEAK new/delete), and no system C++ runtime leaks.
+# Verifies ELF contracts (SONAME, $ORIGIN RPATH, private symbol versioning with
+# unversioned WEAK new/delete, no system C++ runtime leaks) and dlopen coexistence
+# after RTLD_GLOBAL libstdc++.so.6.
 py_test(
     name = "symbol_version_test",
+    size = "small",
     srcs = ["symbol_version_test.py"],
     data = [
         ":expected_soname",

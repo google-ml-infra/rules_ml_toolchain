@@ -23,13 +23,23 @@ void throw_runtime_error(const char* message) {
   throw std::runtime_error(message);
 }
 
-std::string make_heap_string(const char* prefix) {
-  // Perform a direct global operator new/delete so the shared library itself
-  // carries undefined _Znwm/_ZdlPv references (verifiable as unversioned), and
-  // also trigger a heap allocation inside libc++ via std::ostringstream.
+std::size_t exercise_heap_alloc(const char* prefix) {
+  // Perform direct global operator new/delete so the shared library itself
+  // carries undefined _Znwm/_ZdlPv* references (verifiable as unversioned),
+  // and trigger heap allocation/deallocation inside libc++ via ostringstream.
   char* marker = new char(':');
   std::ostringstream oss;
   oss << prefix << *marker << std::string(256, 'x');
+  const std::size_t len = oss.str().size();
   delete marker;
-  return oss.str();
+  return len;
+}
+
+extern "C" int throw_and_catch_runtime_error() {
+  try {
+    throw_runtime_error("dlopen-coexistence-error");
+  } catch (const std::runtime_error& e) {
+    return std::string(e.what()) == "dlopen-coexistence-error" ? 0 : 1;
+  }
+  return 2;
 }

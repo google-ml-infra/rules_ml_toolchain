@@ -13,8 +13,9 @@
 # limitations under the License.
 # ==============================================================================
 
-"""Verifies ELF SONAME and private symbol versioning of the hermetic libc++ shared library and consumers."""
+"""Verifies ELF SONAME, RPATH, private symbol versioning, and libstdc++ coexistence."""
 
+import ctypes
 import os
 import re
 import shutil
@@ -23,6 +24,15 @@ import sys
 import unittest
 
 OPERATOR_NEW_DELETE_RE = re.compile(r"^_Z(nw|na|dl|da)")
+LIBCXX_SYMBOL_PREFIXES = (
+    "_ZNSt",
+    "_ZNKSt",
+    "_ZTVNSt",
+    "_ZTTNSt",
+    "_ZTISt",
+    "_ZSt",
+    "__cxa_",
+)
 FORBIDDEN_NEEDED = {
     "libc++.so.1",
     "libc++abi.so.1",
@@ -42,8 +52,14 @@ def _dynamic_entries(path):
     out = _readelf("-d", "-W", path)
     needed = re.findall(r"\(NEEDED\)\s+Shared library:\s+\[([^\]]+)\]", out)
     sonames = re.findall(r"\(SONAME\)\s+Library soname:\s+\[([^\]]+)\]", out)
-    flags_1 = re.findall(r"\(FLAGS_1\)\s+Flags:\s+(.+)", out)
-    return needed, sonames, " ".join(flags_1)
+    # GNU readelf prints `(FLAGS_1) Flags: NODELETE`; llvm-readelf prints `(FLAGS_1) NODELETE`.
+    flags_1 = re.findall(r"\(FLAGS_1\)\s+(?:Flags:\s+)?(.+)", out)
+    rpaths = []
+    for entry in re.findall(
+        r"\((?:RUNPATH|RPATH)\)\s+Library (?:runpath|rpath):\s+\[([^\]]+)\]", out
+    ):
+        rpaths.extend(entry.split(":"))
+    return needed, sonames, " ".join(flags_1), rpaths
 
 
 def _dynsyms(path):
@@ -89,7 +105,7 @@ class LibcxxSymbolVersionTest(unittest.TestCase):
 
     def test_libcxx_shared_elf_metadata(self):
         self.assertEqual(os.path.basename(self.libcxx_so), self.expected_soname)
-        needed, sonames, flags_1 = _dynamic_entries(self.libcxx_so)
+        needed, sonames, flags_1, _ = _dynamic_entries(self.libcxx_so)
         self.assertEqual(sonames, [self.expected_soname])
         self.assertIn("libgcc_s.so.1", needed)
         self.assertIn("libc.so.6", needed)
@@ -145,9 +161,10 @@ class LibcxxSymbolVersionTest(unittest.TestCase):
         self.assertEqual(versioned_new_delete, [])
 
     def _assert_consumer(self, path, require_undef_new_delete=False):
-        needed, _, _ = _dynamic_entries(path)
+        needed, _, _, rpaths = _dynamic_entries(path)
         self.assertEqual(needed.count(self.expected_soname), 1, f"{path}: {needed}")
         self.assertEqual(set(needed) & FORBIDDEN_NEEDED, set())
+        self.assertIn("$ORIGIN", rpaths, f"Expected $ORIGIN in RPATH/RUNPATH of {path}: {rpaths}")
 
         _, undefined = _dynsyms(path)
         suffix = "@" + self.expected_version
@@ -162,13 +179,7 @@ class LibcxxSymbolVersionTest(unittest.TestCase):
                     f"Expected unversioned operator new/delete reference in {path}: {name}",
                 )
                 undef_new_delete.append(name)
-            elif base.startswith("_ZNSt3__1") or base in (
-                "__cxa_throw",
-                "__cxa_begin_catch",
-                "__cxa_end_catch",
-                "__cxa_allocate_exception",
-                "__gxx_personality_v0",
-            ):
+            elif base.startswith(LIBCXX_SYMBOL_PREFIXES) or base == "__gxx_personality_v0":
                 self.assertTrue(
                     name.endswith(suffix),
                     f"Expected {suffix} version on {name} in {path}",
@@ -185,6 +196,18 @@ class LibcxxSymbolVersionTest(unittest.TestCase):
     def test_consumer_binary_and_shared_lib(self):
         self._assert_consumer(self.consumer_bin)
         self._assert_consumer(self.consumer_so, require_undef_new_delete=True)
+
+    def test_dlopen_after_rtld_global_libstdcxx(self):
+        # Python itself does not link libc++_hermetic.so.X, so loading
+        # libstdc++.so.6 RTLD_GLOBAL first puts libstdc++ ahead in the global
+        # symbol scope — exercising real-world wheel coexistence before dlopen.
+        try:
+            ctypes.CDLL("libstdc++.so.6", mode=ctypes.RTLD_GLOBAL)
+        except OSError:
+            pass
+        lib = ctypes.CDLL(self.consumer_so)
+        lib.throw_and_catch_runtime_error.restype = ctypes.c_int
+        self.assertEqual(lib.throw_and_catch_runtime_error(), 0)
 
 
 if __name__ == "__main__":

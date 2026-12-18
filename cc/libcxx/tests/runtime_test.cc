@@ -13,8 +13,6 @@
 // limitations under the License.
 // ==============================================================================
 
-#include <dlfcn.h>
-
 #include <atomic>
 #include <cstdlib>
 #include <new>
@@ -68,36 +66,20 @@ int main() {
     return 1;
   }
 
-  // 2. Coexistence with system libstdc++.so.6 loaded RTLD_GLOBAL (if available).
-  void* stdcxx_handle = dlopen("libstdc++.so.6", RTLD_NOW | RTLD_GLOBAL);
-  caught = false;
-  try {
-    throw_runtime_error("after-libstdcxx-dlopen");
-  } catch (const std::runtime_error& e) {
-    caught = (std::string(e.what()) == "after-libstdcxx-dlopen");
-  }
-  if (stdcxx_handle) {
-    dlclose(stdcxx_handle);
-  }
-  if (!caught) {
-    return 2;
-  }
-
-  // 3. Global operator new/delete interposition from shared library and libc++.
+  // 2. Global operator new/delete interposition strictly inside thrower_so
+  // and libc++_hermetic.so.X (no allocation/free in runtime_test itself).
 #if TEST_CUSTOM_NEW_INTERPOSITION
   const int before_new = g_new_calls.load(std::memory_order_relaxed);
   const int before_delete = g_delete_calls.load(std::memory_order_relaxed);
-  {
-    std::string s = make_heap_string("interpose");
-    if (s.size() < 256) {
-      return 3;
-    }
+  const std::size_t len = exercise_heap_alloc("interpose");
+  if (len < 256) {
+    return 2;
   }
   if (g_new_calls.load(std::memory_order_relaxed) <= before_new) {
-    return 4;
+    return 3;
   }
   if (g_delete_calls.load(std::memory_order_relaxed) <= before_delete) {
-    return 5;
+    return 4;
   }
 #endif
 

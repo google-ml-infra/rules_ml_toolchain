@@ -16,12 +16,20 @@
 #ifndef CC_LIBCXX_TESTS_THROWER_H_
 #define CC_LIBCXX_TESTS_THROWER_H_
 
-#include <string>
+#include <cstddef>
 
 __attribute__((visibility("default"))) void throw_runtime_error(
     const char* message);
 
-__attribute__((visibility("default"))) std::string make_heap_string(
+// Allocates and deallocates completely inside thrower_so (via both direct
+// global new/delete and libc++ internals) so callers can verify allocator
+// interposition without allocating or freeing in the caller itself.
+__attribute__((visibility("default"))) std::size_t exercise_heap_alloc(
     const char* prefix);
+
+// C-callable entry point for dlopen/ctypes coexistence tests (throws and
+// catches std::runtime_error inside thrower_so; returns 0 on success).
+extern "C" __attribute__((visibility("default"))) int
+throw_and_catch_runtime_error();
 
 #endif  // CC_LIBCXX_TESTS_THROWER_H_
