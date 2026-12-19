@@ -212,9 +212,9 @@ use_repo(local_sysroot, "local_sysroot_config")
 # Projects that use rules_ml_toolchain should register toolchains on their end
 register_toolchains(
     "//cc:all",
-    "//cc:linux_x86_64_linux_x86_64_libcxx_runtimes",
-    "//cc:linux_x86_64_linux_aarch64_libcxx_runtimes",
-    "//cc:linux_aarch64_linux_aarch64_libcxx_runtimes",
+    "//cc:linux_x86_64_linux_x86_64_runtimes",
+    "//cc:linux_x86_64_linux_aarch64_runtimes",
+    "//cc:linux_aarch64_linux_aarch64_runtimes",
     "//fortran:all",
     dev_dependency = True,
 )
