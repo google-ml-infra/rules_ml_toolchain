@@ -117,6 +117,80 @@ def _unique_dirnames(files):
             dirs.append(f.dirname)
     return dirs
 
+# ELF version scripts do not allow mixing an anonymous `{ global: ...; };`
+# block with a named version node in ld.lld. Any symbol left unmatched (with
+# no `local: *;`) stays an unversioned global symbol (VER_NDX_GLOBAL).
+# These wildcard patterns match every symbol except Itanium ABI replaceable
+# global operator new / operator delete overloads (_Znw*, _Zna*, _Zdl*, _Zda*),
+# preserving ASan/TSan and custom allocator interposition.
+def _write_version_script(ctx, soname, symbol_version):
+    version_script = ctx.actions.declare_file(ctx.label.name + "/libc++_hermetic.lds")
+    version_script_content = """# Auto-generated linker version script for {soname}.
+# Assigns private symbol version {version} to all exported symbols except
+# replaceable global operator new/delete overloads (_Znw*, _Zna*, _Zdl*, _Zda*),
+# which remain unversioned global symbols for sanitizer/allocator interposition.
+{version} {{
+  global:
+    [!_]*;
+    _[!Z]*;
+    _Z[!nd]*;
+    _Zn[!wa]*;
+    _Zd[!la]*;
+}};
+""".format(soname = soname, version = symbol_version)
+    ctx.actions.write(
+        output = version_script,
+        content = version_script_content,
+    )
+    return version_script
+
+def _build_link_args(
+        ctx,
+        soname,
+        version_script,
+        libcxx_a,
+        libcxxabi_a,
+        builtins_files,
+        sys_lib_dirs,
+        so_versioned):
+    exclude_libs = [f.basename for f in builtins_files] + ["libgcc.a", "libgcc_eh.a"]
+
+    args = ctx.actions.args()
+    args.add("--target=" + ctx.attr.target)
+    args.add("--sysroot=" + ctx.attr.sysroot.label.workspace_root)
+    args.add("-fuse-ld=lld")
+    args.add("--ld-path=" + ctx.file.ld.path)
+    args.add("-shared")
+    args.add("-nostdlib")
+    args.add("-nodefaultlibs")
+    args.add("-Wl,-z,defs")
+    args.add("-Wl,-z,relro")
+    args.add("-Wl,-z,noexecstack")
+
+    # Linked without crtbeginS.o/crtendS.o, so prevent dlclose() from unmapping
+    # the runtime while __cxa_atexit handlers remain registered.
+    args.add("-Wl,-z,nodelete")
+    args.add("-Wl,--as-needed")
+    args.add("-Wl,--build-id=none")
+    args.add("-Wl,-soname," + soname)
+    args.add("-Wl,--version-script," + version_script.path)
+    args.add("-Wl,--exclude-libs," + ":".join(exclude_libs))
+    args.add("-Wl,--whole-archive")
+    args.add(libcxx_a.path)
+    args.add(libcxxabi_a.path)
+    args.add("-Wl,--no-whole-archive")
+    for f in builtins_files:
+        args.add(f.path)
+    for d in sys_lib_dirs:
+        args.add("-L" + d)
+    args.add("-lgcc_s")
+    args.add("-lpthread")
+    args.add("-lm")
+    args.add("-ldl")
+    args.add("-lc")
+    args.add("-o", so_versioned.path)
+    return args
+
 def _hermetic_libcxx_so_impl(ctx):
     llvm_version = ctx.attr.llvm_version
     symbol_version = ctx.attr.symbol_version[BuildSettingInfo].value.replace(
@@ -155,69 +229,20 @@ def _hermetic_libcxx_so_impl(ctx):
         sys_linking_ctx.additional_libs.to_list(),
     )
 
-    # ELF version scripts do not allow mixing an anonymous `{ global: ...; };`
-    # block with a named version node in ld.lld. Any symbol left unmatched (with
-    # no `local: *;`) stays an unversioned global symbol (VER_NDX_GLOBAL).
-    # These wildcard patterns match every symbol except Itanium ABI replaceable
-    # global operator new / operator delete overloads (_Znw*, _Zna*, _Zdl*, _Zda*),
-    # preserving ASan/TSan and custom allocator interposition.
-    version_script = ctx.actions.declare_file(ctx.label.name + "/libc++_hermetic.lds")
-    version_script_content = """# Auto-generated linker version script for {soname}.
-# Assigns private symbol version {version} to all exported symbols except
-# replaceable global operator new/delete overloads (_Znw*, _Zna*, _Zdl*, _Zda*),
-# which remain unversioned global symbols for sanitizer/allocator interposition.
-{version} {{
-  global:
-    [!_]*;
-    _[!Z]*;
-    _Z[!nd]*;
-    _Zn[!wa]*;
-    _Zd[!la]*;
-}};
-""".format(soname = soname, version = symbol_version)
-    ctx.actions.write(
-        output = version_script,
-        content = version_script_content,
-    )
+    version_script = _write_version_script(ctx, soname, symbol_version)
 
     so_versioned = ctx.actions.declare_file(ctx.label.name + "/" + soname)
 
-    exclude_libs = [f.basename for f in builtins_files] + ["libgcc.a", "libgcc_eh.a"]
-
-    args = ctx.actions.args()
-    args.add("--target=" + ctx.attr.target)
-    args.add("--sysroot=" + ctx.attr.sysroot.label.workspace_root)
-    args.add("-fuse-ld=lld")
-    args.add("--ld-path=" + ctx.file.ld.path)
-    args.add("-shared")
-    args.add("-nostdlib")
-    args.add("-nodefaultlibs")
-    args.add("-Wl,-z,defs")
-    args.add("-Wl,-z,relro")
-    args.add("-Wl,-z,noexecstack")
-
-    # Linked without crtbeginS.o/crtendS.o, so prevent dlclose() from unmapping
-    # the runtime while __cxa_atexit handlers remain registered.
-    args.add("-Wl,-z,nodelete")
-    args.add("-Wl,--as-needed")
-    args.add("-Wl,--build-id=none")
-    args.add("-Wl,-soname," + soname)
-    args.add("-Wl,--version-script," + version_script.path)
-    args.add("-Wl,--exclude-libs," + ":".join(exclude_libs))
-    args.add("-Wl,--whole-archive")
-    args.add(libcxx_a.path)
-    args.add(libcxxabi_a.path)
-    args.add("-Wl,--no-whole-archive")
-    for f in builtins_files:
-        args.add(f.path)
-    for d in sys_lib_dirs:
-        args.add("-L" + d)
-    args.add("-lgcc_s")
-    args.add("-lpthread")
-    args.add("-lm")
-    args.add("-ldl")
-    args.add("-lc")
-    args.add("-o", so_versioned.path)
+    args = _build_link_args(
+        ctx = ctx,
+        soname = soname,
+        version_script = version_script,
+        libcxx_a = libcxx_a,
+        libcxxabi_a = libcxxabi_a,
+        builtins_files = builtins_files,
+        sys_lib_dirs = sys_lib_dirs,
+        so_versioned = so_versioned,
+    )
 
     ctx.actions.run(
         executable = ctx.file.clangxx,
