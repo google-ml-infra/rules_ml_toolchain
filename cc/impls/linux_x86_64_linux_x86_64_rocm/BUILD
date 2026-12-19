@@ -380,6 +380,7 @@ alias(
 alias(
     name = "std_libs",
     actual = select({
+        "//common:is_dynamic_libcxx": "//cc/libcxx:linux_x86_64_linux_x86_64",
         "//common:is_stdlib_libcxx": "@llvm_linux_x86_64//:std_libs",
         "//conditions:default": "@sysroot_linux_x86_64//:std_libs",
     }),

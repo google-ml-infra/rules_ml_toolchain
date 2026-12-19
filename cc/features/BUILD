@@ -348,4 +348,8 @@ external_include_paths_feature(
 libcxx_feature(
     name = "libc++",
     enabled = True,
+    static_libcxx = select({
+        "//common:is_static_libcxx": True,
+        "//conditions:default": False,
+    }),
 )
