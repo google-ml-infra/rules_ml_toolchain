@@ -16,10 +16,8 @@
 load("@llvm_linux_aarch64//:version.bzl", _LLVM_AARCH64_VERSION = "VERSION")
 load("@llvm_linux_x86_64//:version.bzl", _LLVM_X86_64_VERSION = "VERSION")
 load(
-    ":build_defs.bzl",
-    "cc_runtimes_toolchain",
+    ":libcxx.bzl",
     "hermetic_libcxx_so",
-    "libcxx_runtime_lib",
     "libcxx_shared_runtime",
 )
 
@@ -94,44 +92,6 @@ hermetic_libcxx_so(
         "@platforms//cpu:aarch64",
         "@platforms//os:linux",
     ],
-)
-
-# CcInfo-providing runtime wrappers (do not depend on cc_runtimes_toolchain_type)
-# and cc_runtimes_toolchain implementations for @bazel_tools//tools/cpp:cc_runtimes_toolchain_type.
-libcxx_runtime_lib(
-    name = "linux_x86_64_linux_x86_64_runtime",
-    shared_library = ":linux_x86_64_linux_x86_64",
-    tags = ["manual"],
-)
-
-cc_runtimes_toolchain(
-    name = "linux_x86_64_linux_x86_64_runtimes_toolchain",
-    runtimes = [":linux_x86_64_linux_x86_64_runtime"],
-    tags = ["manual"],
-)
-
-libcxx_runtime_lib(
-    name = "linux_x86_64_linux_aarch64_runtime",
-    shared_library = ":linux_x86_64_linux_aarch64",
-    tags = ["manual"],
-)
-
-cc_runtimes_toolchain(
-    name = "linux_x86_64_linux_aarch64_runtimes_toolchain",
-    runtimes = [":linux_x86_64_linux_aarch64_runtime"],
-    tags = ["manual"],
-)
-
-libcxx_runtime_lib(
-    name = "linux_aarch64_linux_aarch64_runtime",
-    shared_library = ":linux_aarch64_linux_aarch64",
-    tags = ["manual"],
-)
-
-cc_runtimes_toolchain(
-    name = "linux_aarch64_linux_aarch64_runtimes_toolchain",
-    runtimes = [":linux_aarch64_linux_aarch64_runtime"],
-    tags = ["manual"],
 )
 
 # Toolchain-resolved runtime file (libc++_hermetic.so.X when linking dynamically
