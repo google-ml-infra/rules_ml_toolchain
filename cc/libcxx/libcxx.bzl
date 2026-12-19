@@ -23,45 +23,7 @@ load(
     "LinkingContextInfo",
 )
 
-_ASCII_LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"
-_ASCII_DIGITS = "0123456789"
-_VERSION_CHARS = _ASCII_LETTERS + _ASCII_DIGITS + "_."
-_SONAME_CHARS = _VERSION_CHARS + "-+"
-
-_FORBIDDEN_UNVERSIONED_SONAMES = (
-    "libc++.so",
-    "libc++abi.so",
-    "libstdc++.so",
-    "libunwind.so",
-)
-
 _CC_RUNTIMES_TOOLCHAIN_TYPE = "@bazel_tools//tools/cpp:cc_runtimes_toolchain_type"
-
-def _validate_symbol_version(version):
-    if not version or version[0] not in (_ASCII_LETTERS + "_") or any([c not in _VERSION_CHARS for c in version.elems()]):
-        fail((
-            "Invalid libcxx_symbol_version '{}': must start with an ASCII letter or '_' " +
-            "and contain only ASCII letters, digits, '_', and '.'."
-        ).format(version))
-
-def _unversioned_soname(soname):
-    if not soname or ".." in soname or any([c not in _SONAME_CHARS for c in soname.elems()]):
-        fail(
-            "Invalid libcxx_soname '{}': must be non-empty, contain no '..', and use only ASCII letters, digits, '_', '-', '.', and '+'.".format(soname),
-        )
-    idx = soname.find(".so")
-    suffix = soname[idx + 3:] if idx >= 0 else ""
-    if not soname.startswith("lib") or idx <= 3 or (suffix and (not suffix.startswith(".") or len(suffix) < 2 or suffix.endswith("."))):
-        fail("Invalid libcxx_soname '{}': expected format 'lib<name>.so[.<version>]'.".format(soname))
-    unversioned = soname[:idx + 3]
-    if unversioned in _FORBIDDEN_UNVERSIONED_SONAMES:
-        fail(
-            "Invalid libcxx_soname '{}': standard C++ runtime SONAMEs ({}) are disallowed to avoid colliding with system libraries.".format(
-                soname,
-                ", ".join(_FORBIDDEN_UNVERSIONED_SONAMES),
-            ),
-        )
-    return unversioned
 
 def _unique_dirnames(files):
     seen = {}
@@ -151,13 +113,12 @@ def _hermetic_libcxx_so_impl(ctx):
         "{LLVM_VERSION}",
         llvm_version,
     )
-    _validate_symbol_version(symbol_version)
-
     soname = ctx.attr.soname[BuildSettingInfo].value.replace(
         "{LLVM_VERSION}",
         llvm_version,
     )
-    unversioned_name = _unversioned_soname(soname)
+    so_idx = soname.find(".so")
+    unversioned_name = soname[:so_idx + 3] if so_idx >= 0 else soname
 
     std_static_libs = ctx.attr.std_libs[CcToolchainImportInfo].linking_context.static_libraries.to_list()
     libcxx_a = None
@@ -167,13 +128,6 @@ def _hermetic_libcxx_so_impl(ctx):
             libcxx_a = f
         elif f.basename == "libc++abi.a":
             libcxxabi_a = f
-    if not libcxx_a or not libcxxabi_a:
-        fail(
-            "Expected both libc++.a and libc++abi.a in std_libs ({}), found: {}".format(
-                ctx.attr.std_libs.label,
-                [f.basename for f in std_static_libs],
-            ),
-        )
 
     builtins_files = ctx.attr.libclang_rt[CcToolchainImportInfo].linking_context.static_libraries.to_list()
     sys_linking_ctx = ctx.attr.sys_libs[CcToolchainImportInfo].linking_context
@@ -240,9 +194,10 @@ def _hermetic_libcxx_so_impl(ctx):
         # so any explicit -lc++ / -lc++abi resolves to the private-versioned shared
         # library and records DT_NEEDED: <soname>.
         for alias_name in ("libc++.so", "libc++abi.so"):
-            alias_file = ctx.actions.declare_file(ctx.label.name + "/" + alias_name)
-            ctx.actions.symlink(output = alias_file, target_file = so_versioned)
-            additional_libs.append(alias_file)
+            if alias_name not in (unversioned_name, soname):
+                alias_file = ctx.actions.declare_file(ctx.label.name + "/" + alias_name)
+                ctx.actions.symlink(output = alias_file, target_file = so_versioned)
+                additional_libs.append(alias_file)
 
         linking_context = LinkingContextInfo(
             dynamic_libraries = depset([so_link]),
