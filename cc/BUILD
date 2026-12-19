@@ -261,7 +261,7 @@ toolchain(
 #=====================================================================
 
 toolchain(
-    name = "linux_x86_64_linux_x86_64_libcxx_runtimes",
+    name = "linux_x86_64_linux_x86_64_runtimes",
     exec_compatible_with = [
         "@platforms//cpu:x86_64",
         "@platforms//os:linux",
@@ -280,7 +280,7 @@ toolchain(
 )
 
 toolchain(
-    name = "linux_x86_64_linux_aarch64_libcxx_runtimes",
+    name = "linux_x86_64_linux_aarch64_runtimes",
     exec_compatible_with = [
         "@platforms//cpu:x86_64",
         "@platforms//os:linux",
@@ -298,7 +298,7 @@ toolchain(
 )
 
 toolchain(
-    name = "linux_aarch64_linux_aarch64_libcxx_runtimes",
+    name = "linux_aarch64_linux_aarch64_runtimes",
     exec_compatible_with = [
         "@platforms//cpu:aarch64",
         "@platforms//os:linux",
@@ -314,4 +314,3 @@ toolchain(
     toolchain = "//cc/runtime:linux_aarch64_linux_aarch64_runtimes_toolchain",
     toolchain_type = "@bazel_tools//tools/cpp:cc_runtimes_toolchain_type",
 )
-
