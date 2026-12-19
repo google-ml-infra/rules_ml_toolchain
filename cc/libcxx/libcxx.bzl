@@ -25,27 +25,29 @@ load(
 
 _CC_RUNTIMES_TOOLCHAIN_TYPE = "@bazel_tools//tools/cpp:cc_runtimes_toolchain_type"
 
-def _unique_dirnames(files):
-    seen = {}
-    dirs = []
-    for f in files:
-        if f.dirname not in seen:
-            seen[f.dirname] = True
-            dirs.append(f.dirname)
-    return dirs
+def _symlink(ctx, path, target):
+    out = ctx.actions.declare_file(path)
+    ctx.actions.symlink(output = out, target_file = target)
+    return out
+
+def _linking_context(dynamic = [], static = [], additional = []):
+    return LinkingContextInfo(
+        dynamic_libraries = depset(dynamic),
+        static_libraries = depset(static),
+        runtime_paths = depset(),
+        additional_libs = depset(additional),
+    )
 
 # ELF version scripts do not allow mixing an anonymous `{ global: ...; };`
-# block with a named version node in ld.lld. Any symbol left unmatched (with
-# no `local: *;`) stays an unversioned global symbol (VER_NDX_GLOBAL).
-# These wildcard patterns match every symbol except Itanium ABI replaceable
-# global operator new / operator delete overloads (_Znw*, _Zna*, _Zdl*, _Zda*),
-# preserving ASan/TSan and custom allocator interposition.
+# block with a named version node in ld.lld. Unmatched symbols (without
+# `local: *;`) stay unversioned globals (VER_NDX_GLOBAL). These patterns match
+# every symbol except replaceable global operator new/delete (_Znw*, _Zna*,
+# _Zdl*, _Zda*), preserving sanitizer and custom allocator interposition.
 def _write_version_script(ctx, soname, symbol_version):
     version_script = ctx.actions.declare_file(ctx.label.name + "/libc++_hermetic.lds")
-    version_script_content = """# Auto-generated linker version script for {soname}.
-# Assigns private symbol version {version} to all exported symbols except
-# replaceable global operator new/delete overloads (_Znw*, _Zna*, _Zdl*, _Zda*),
-# which remain unversioned global symbols for sanitizer/allocator interposition.
+    ctx.actions.write(
+        output = version_script,
+        content = """# Auto-generated linker version script for {soname}.
 {version} {{
   global:
     [!_]*;
@@ -54,10 +56,7 @@ def _write_version_script(ctx, soname, symbol_version):
     _Zn[!wa]*;
     _Zd[!la]*;
 }};
-""".format(soname = soname, version = symbol_version)
-    ctx.actions.write(
-        output = version_script,
-        content = version_script_content,
+""".format(soname = soname, version = symbol_version),
     )
     return version_script
 
@@ -70,91 +69,71 @@ def _build_link_args(
         builtins_files,
         sys_lib_dirs,
         so_versioned):
-    exclude_libs = [f.basename for f in builtins_files]
-
     args = ctx.actions.args()
-    args.add("--target=" + ctx.attr.target)
-    args.add("--sysroot=" + ctx.attr.sysroot.label.workspace_root)
-    args.add("-fuse-ld=lld")
-    args.add("--ld-path=" + ctx.file.ld.path)
-    args.add("-shared")
-    args.add("-nostdlib")
-    args.add("-Wl,-z,defs")
-    args.add("-Wl,-z,relro")
-    args.add("-Wl,-z,noexecstack")
-
-    # Linked without crtbeginS.o/crtendS.o, so prevent dlclose() from unmapping
-    # the runtime while __cxa_atexit handlers remain registered.
-    args.add("-Wl,-z,nodelete")
-    args.add("-Wl,--as-needed")
-    args.add("-Wl,--build-id=none")
-    args.add("-Wl,-soname," + soname)
-    args.add("-Wl,--version-script," + version_script.path)
-    args.add("-Wl,--exclude-libs," + ":".join(exclude_libs))
-    args.add("-Wl,--whole-archive")
-    args.add(libcxx_a.path)
-    args.add(libcxxabi_a.path)
-    args.add("-Wl,--no-whole-archive")
-    for f in builtins_files:
-        args.add(f.path)
-    for d in sys_lib_dirs:
-        args.add("-L" + d)
-    args.add("-lgcc_s")
-    args.add("-lpthread")
-    args.add("-lm")
-    args.add("-ldl")
-    args.add("-lc")
-    args.add("-o", so_versioned.path)
+    args.add_all([
+        "--target=" + ctx.attr.target,
+        "--sysroot=" + ctx.attr.sysroot.label.workspace_root,
+        "-fuse-ld=lld",
+        "--ld-path=" + ctx.file.ld.path,
+        "-shared",
+        "-nostdlib",
+        "-Wl,-z,defs",
+        "-Wl,-z,relro",
+        "-Wl,-z,noexecstack",
+        # Linked without crtbeginS.o/crtendS.o; prevent dlclose() from unmapping
+        # while __cxa_atexit handlers remain registered.
+        "-Wl,-z,nodelete",
+        "-Wl,--as-needed",
+        "-Wl,--build-id=none",
+        "-Wl,-soname," + soname,
+        "-Wl,--version-script," + version_script.path,
+        "-Wl,--exclude-libs," + ":".join([f.basename for f in builtins_files]),
+        "-Wl,--whole-archive",
+        libcxx_a.path,
+        libcxxabi_a.path,
+        "-Wl,--no-whole-archive",
+    ])
+    args.add_all(builtins_files)
+    args.add_all(sys_lib_dirs, format_each = "-L%s")
+    args.add_all(["-lgcc_s", "-lpthread", "-lm", "-ldl", "-lc", "-o", so_versioned.path])
     return args
 
 def _hermetic_libcxx_so_impl(ctx):
     llvm_version = ctx.attr.llvm_version
-    symbol_version = ctx.attr.symbol_version[BuildSettingInfo].value.replace(
-        "{LLVM_VERSION}",
-        llvm_version,
-    )
-    soname = ctx.attr.soname[BuildSettingInfo].value.replace(
-        "{LLVM_VERSION}",
-        llvm_version,
-    )
+    symbol_version = ctx.attr.symbol_version[BuildSettingInfo].value.replace("{LLVM_VERSION}", llvm_version)
+    soname = ctx.attr.soname[BuildSettingInfo].value.replace("{LLVM_VERSION}", llvm_version)
     so_idx = soname.find(".so")
     unversioned_name = soname[:so_idx + 3] if so_idx >= 0 else soname
 
-    std_static_libs = ctx.attr.std_libs[CcToolchainImportInfo].linking_context.static_libraries.to_list()
-    libcxx_a = None
-    libcxxabi_a = None
-    for f in std_static_libs:
-        if f.basename == "libc++.a":
-            libcxx_a = f
-        elif f.basename == "libc++abi.a":
-            libcxxabi_a = f
+    std_libs = {f.basename: f for f in ctx.attr.std_libs[CcToolchainImportInfo].linking_context.static_libraries.to_list()}
+    libcxx_a, libcxxabi_a = std_libs["libc++.a"], std_libs["libc++abi.a"]
 
     builtins_files = ctx.attr.libclang_rt[CcToolchainImportInfo].linking_context.static_libraries.to_list()
-    sys_linking_ctx = ctx.attr.sys_libs[CcToolchainImportInfo].linking_context
-    sys_lib_dirs = _unique_dirnames(
-        sys_linking_ctx.dynamic_libraries.to_list() +
-        sys_linking_ctx.static_libraries.to_list() +
-        sys_linking_ctx.additional_libs.to_list(),
-    )
+    sys_ctx = ctx.attr.sys_libs[CcToolchainImportInfo].linking_context
+    sys_lib_dirs = {
+        f.dirname: None
+        for f in (
+            sys_ctx.dynamic_libraries.to_list() +
+            sys_ctx.static_libraries.to_list() +
+            sys_ctx.additional_libs.to_list()
+        )
+    }.keys()
 
     version_script = _write_version_script(ctx, soname, symbol_version)
-
     so_versioned = ctx.actions.declare_file(ctx.label.name + "/" + soname)
-
-    args = _build_link_args(
-        ctx = ctx,
-        soname = soname,
-        version_script = version_script,
-        libcxx_a = libcxx_a,
-        libcxxabi_a = libcxxabi_a,
-        builtins_files = builtins_files,
-        sys_lib_dirs = sys_lib_dirs,
-        so_versioned = so_versioned,
-    )
 
     ctx.actions.run(
         executable = ctx.file.clangxx,
-        arguments = [args],
+        arguments = [_build_link_args(
+            ctx,
+            soname,
+            version_script,
+            libcxx_a,
+            libcxxabi_a,
+            builtins_files,
+            sys_lib_dirs,
+            so_versioned,
+        )],
         inputs = depset(
             direct = [version_script, libcxx_a, libcxxabi_a] + builtins_files,
             transitive = [ctx.attr.sys_libs[DefaultInfo].files],
@@ -165,51 +144,26 @@ def _hermetic_libcxx_so_impl(ctx):
         progress_message = "Linking {} with symbol version {}".format(soname, symbol_version),
     )
 
-    # Bazel executes tool (exec-configuration) binaries such as protoc directly
-    # inside action sandboxes with linkstatic=True, where cc_runtimes_toolchain
-    # returns empty runtimes. Symlink only the static archives into an isolated
-    # directory (without any .so files) so exec tools remain self-contained,
-    # while still exposing so_versioned via DefaultInfo.
+    # Keep exec-configuration tools (e.g. protoc) statically linked and
+    # self-contained in action sandboxes without .so files.
     if ctx.configuration.is_tool_configuration():
-        exec_libcxx_a = ctx.actions.declare_file(ctx.label.name + "_exec/libc++.a")
-        exec_libcxxabi_a = ctx.actions.declare_file(ctx.label.name + "_exec/libc++abi.a")
-        ctx.actions.symlink(output = exec_libcxx_a, target_file = libcxx_a)
-        ctx.actions.symlink(output = exec_libcxxabi_a, target_file = libcxxabi_a)
-        linking_context = LinkingContextInfo(
-            dynamic_libraries = depset(),
-            static_libraries = depset([exec_libcxx_a, exec_libcxxabi_a]),
-            runtime_paths = depset(),
-            additional_libs = depset(),
-        )
+        exec_libs = [_symlink(ctx, ctx.label.name + "_exec/" + f.basename, f) for f in (libcxx_a, libcxxabi_a)]
+        linking_context = _linking_context(static = exec_libs)
     else:
-        additional_libs = []
-        if unversioned_name != soname:
-            so_link = ctx.actions.declare_file(ctx.label.name + "/" + unversioned_name)
-            ctx.actions.symlink(output = so_link, target_file = so_versioned)
-            additional_libs.append(so_versioned)
-        else:
-            so_link = so_versioned
+        so_link = _symlink(ctx, ctx.label.name + "/" + unversioned_name, so_versioned) if unversioned_name != soname else so_versioned
 
-        # Provide libc++.so and libc++abi.so symlinks alongside libc++_hermetic.so
-        # so any explicit -lc++ / -lc++abi resolves to the private-versioned shared
-        # library and records DT_NEEDED: <soname>.
-        for alias_name in ("libc++.so", "libc++abi.so"):
-            if alias_name not in (unversioned_name, soname):
-                alias_file = ctx.actions.declare_file(ctx.label.name + "/" + alias_name)
-                ctx.actions.symlink(output = alias_file, target_file = so_versioned)
-                additional_libs.append(alias_file)
-
-        linking_context = LinkingContextInfo(
-            dynamic_libraries = depset([so_link]),
-            static_libraries = depset(),
-            runtime_paths = depset(),
-            additional_libs = depset(additional_libs),
-        )
+        # Also provide libc++.so / libc++abi.so symlinks so explicit -lc++ / -lc++abi
+        # resolves to the private-versioned shared library and records DT_NEEDED: <soname>.
+        additional_libs = ([so_versioned] if unversioned_name != soname else []) + [
+            _symlink(ctx, ctx.label.name + "/" + name, so_versioned)
+            for name in ("libc++.so", "libc++abi.so")
+            if name not in (unversioned_name, soname)
+        ]
+        linking_context = _linking_context(dynamic = [so_link], additional = additional_libs)
 
     return [
-        # DefaultInfo exposes only the versioned SONAME shared object so it can
-        # be wrapped by runtime_libs (for cc_runtimes_toolchain) and
-        # packaged into wheels without pulling duplicate linker symlinks.
+        # DefaultInfo exposes only the versioned SONAME shared object for
+        # runtime_libs and wheel packaging without duplicate linker symlinks.
         DefaultInfo(files = depset([so_versioned])),
         CcToolchainImportInfo(
             compilation_context = CompilationContextInfo(
@@ -225,102 +179,37 @@ def _hermetic_libcxx_so_impl(ctx):
 hermetic_libcxx_so = rule(
     implementation = _hermetic_libcxx_so_impl,
     attrs = {
-        "clangxx": attr.label(
-            mandatory = True,
-            allow_single_file = True,
-            doc = "Host clang++ binary used as the linker driver.",
-        ),
-        "ld": attr.label(
-            mandatory = True,
-            allow_single_file = True,
-            doc = "Host ld.lld binary.",
-        ),
-        "distro_libs": attr.label(
-            mandatory = True,
-            allow_files = True,
-            doc = "Auxiliary host shared libraries required to run clang++/ld.lld.",
-        ),
-        "std_libs": attr.label(
-            mandatory = True,
-            providers = [CcToolchainImportInfo],
-            doc = "Target LLVM std_libs cc_toolchain_import providing libc++.a and libc++abi.a.",
-        ),
-        "libclang_rt": attr.label(
-            mandatory = True,
-            providers = [CcToolchainImportInfo],
-            doc = "Target libclang_rt builtins cc_toolchain_import.",
-        ),
-        "sysroot": attr.label(
-            mandatory = True,
-            doc = "Target sysroot package target.",
-        ),
-        "sys_libs": attr.label(
-            mandatory = True,
-            providers = [CcToolchainImportInfo],
-            doc = "Target sysroot sys_libs cc_toolchain_import.",
-        ),
-        "target": attr.string(
-            mandatory = True,
-            doc = "Clang target triple (e.g. x86_64-linux-gnu or aarch64-linux-gnu).",
-        ),
-        "llvm_version": attr.string(
-            mandatory = True,
-            doc = "LLVM major version substituted for {LLVM_VERSION} in soname and symbol_version.",
-        ),
-        "soname": attr.label(
-            default = Label("//common:libcxx_soname"),
-            providers = [BuildSettingInfo],
-            doc = "String build setting specifying the ELF DT_SONAME and output filename of the relinked shared library (supports {LLVM_VERSION}).",
-        ),
-        "symbol_version": attr.label(
-            default = Label("//common:libcxx_symbol_version"),
-            providers = [BuildSettingInfo],
-            doc = "String build setting specifying the private ELF symbol version node (supports {LLVM_VERSION}).",
-        ),
+        "clangxx": attr.label(mandatory = True, allow_single_file = True),
+        "ld": attr.label(mandatory = True, allow_single_file = True),
+        "distro_libs": attr.label(mandatory = True, allow_files = True),
+        "std_libs": attr.label(mandatory = True, providers = [CcToolchainImportInfo]),
+        "libclang_rt": attr.label(mandatory = True, providers = [CcToolchainImportInfo]),
+        "sysroot": attr.label(mandatory = True),
+        "sys_libs": attr.label(mandatory = True, providers = [CcToolchainImportInfo]),
+        "target": attr.string(mandatory = True),
+        "llvm_version": attr.string(mandatory = True),
+        "soname": attr.label(default = Label("//common:libcxx_soname"), providers = [BuildSettingInfo]),
+        "symbol_version": attr.label(default = Label("//common:libcxx_symbol_version"), providers = [BuildSettingInfo]),
     },
     provides = [DefaultInfo, CcToolchainImportInfo],
     doc = """Relinks static libc++.a and libc++abi.a into a single shared library with a
-private ELF symbol version and custom SONAME.
+private ELF symbol version and custom SONAME (leaving replaceable global
+operator new/delete unversioned for sanitizer/allocator interposition).
 
-All exported symbols receive the configured symbol version except replaceable
-global operator new / operator delete overloads (_Znw*, _Zna*, _Zdl*, _Zda*),
-which remain unversioned global symbols to preserve sanitizer and allocator
-interposition.
-
-Caveat (prebuilt archives vs. target sysroot glibc):
-Upstream LLVM's prebuilt libc++.a and libc++abi.a are compiled on the LLVM
-release builder's host glibc (which may be newer than the target sysroot, e.g.,
-Ubuntu 18.04 / glibc 2.27). Relinking them against an older sysroot binds
-unversioned references (such as pthread_* and stat/lstat/fstat) to the older
-sysroot's glibc/libpthread/libgcc_s, but relies on the archives being compiled
-with -fPIC and only referencing symbols present in the target sysroot. If a
-future LLVM release introduces references to newer glibc symbols (e.g.
-__isoc23_strtol@GLIBC_2.38), linking will fail via -Wl,-z,defs; resolving that
-requires bumping the target sysroot or building libc++/libc++abi from source
-against the target sysroot.
+Caveat: upstream LLVM's prebuilt archives are built on a newer host glibc than
+older sysroots (e.g. glibc 2.27). If a future LLVM release references newer
+glibc symbols, linking fails via -Wl,-z,defs and requires a newer sysroot or
+building libc++/libc++abi from source against the target sysroot.
 """,
 )
 
 def _libcxx_shared_runtime_impl(ctx):
     runtimes_toolchain = ctx.toolchains[_CC_RUNTIMES_TOOLCHAIN_TYPE]
     files = getattr(runtimes_toolchain, "shared_lib", depset()) if runtimes_toolchain else depset()
-    return [
-        DefaultInfo(
-            files = files,
-            runfiles = ctx.runfiles(transitive_files = files),
-        ),
-    ]
+    return [DefaultInfo(files = files, runfiles = ctx.runfiles(transitive_files = files))]
 
 libcxx_shared_runtime = rule(
     implementation = _libcxx_shared_runtime_impl,
-    toolchains = [
-        config_common.toolchain_type(
-            _CC_RUNTIMES_TOOLCHAIN_TYPE,
-            mandatory = False,
-        ),
-    ],
-    doc = """Exposes the active C++ runtimes toolchain's shared libc++ library
-(configured via //common:libcxx_soname when linking dynamically against libc++,
-empty otherwise) for runtime data deps or packaging.
-""",
+    toolchains = [config_common.toolchain_type(_CC_RUNTIMES_TOOLCHAIN_TYPE, mandatory = False)],
+    doc = "Exposes the active C++ runtimes toolchain's shared libc++ library (empty when not linking dynamically).",
 )
