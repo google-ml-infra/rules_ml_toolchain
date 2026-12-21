@@ -38,11 +38,45 @@ def _linking_context(dynamic = [], static = [], additional = []):
         additional_libs = depset(additional),
     )
 
-# ELF version scripts do not allow mixing an anonymous `{ global: ...; };`
-# block with a named version node in ld.lld. Unmatched symbols (without
-# `local: *;`) stay unversioned globals (VER_NDX_GLOBAL). These patterns match
-# every symbol except replaceable global operator new/delete (_Znw*, _Zna*,
-# _Zdl*, _Zda*), preserving sanitizer and custom allocator interposition.
+# Generates an ELF linker version script that tags every exported symbol with
+# `symbol_version` (e.g. LIBCXX_HERMETIC_22) EXCEPT global `operator new` and
+# `operator delete`.
+#
+# Why `operator new` and `operator delete` must stay unversioned:
+#   Sanitizers (ASan/TSan) and custom allocators (TCMalloc, jemalloc, user
+#   overrides) define unversioned global `operator new`/`delete` symbols. On
+#   Linux, the dynamic linker (`ld.so`) matches both symbol name and version,
+#   so if our library tagged them with a custom version, `ld.so` would bypass
+#   the sanitizer/allocator overrides and call our library's default allocator.
+#
+# Why `_Znw*`, `_Zna*`, `_Zdl*`, and `_Zda*` match `operator new`/`delete`:
+#   On Linux, C++ compilers mangle names using the Itanium C++ ABI, where every
+#   C++ symbol starts with `_Z` followed by a fixed two-letter code for global
+#   operators:
+#     - `_Znw*` -> `operator new(...)`      (e.g. `_Znwm` = `operator new(size_t)`)
+#     - `_Zna*` -> `operator new[](...)`    (e.g. `_Znam` = `operator new[](size_t)`)
+#     - `_Zdl*` -> `operator delete(...)`   (e.g. `_ZdlPv` = `operator delete(void*)`)
+#     - `_Zda*` -> `operator delete[](...)` (e.g. `_ZdaPv` = `operator delete[](void*)`)
+#   Regular C++ symbols cannot match these prefixes because after `_Z`,
+#   namespaces/classes use uppercase `N`, `std::` uses uppercase `S`, RTTI and
+#   vtables use uppercase `T`, and top-level names start with a length digit
+#   (e.g. `_Z3foo`).
+#
+# Why the glob patterns below are written as negative character classes:
+#   `ld.lld` version scripts have no "match everything except X" syntax, and
+#   forbid combining a named version block (`MYVER { ... };`) with an
+#   unversioned block (`{ global: ...; };`). Putting `new`/`delete` under
+#   `local:` would hide them completely instead of exporting them. However, any
+#   symbol that matches NO pattern (when there is no `local: *;`) stays exported
+#   as an unversioned global symbol. So we match the exact complement of
+#   `_Znw*`/`_Zna*`/`_Zdl*`/`_Zda*` one character position at a time:
+#     - `[!_]*`    : anything not starting with `_`
+#     - `_[!Z]*`   : starts with `_`, 2nd char is not `Z` (e.g. `__cxa_throw`)
+#     - `_Z[!nd]*` : starts with `_Z`, 3rd char is not `n` or `d` (e.g. `_ZNSt3__1...`)
+#     - `_Zn[!wa]*`: starts with `_Zn`, 4th char is not `w` or `a`
+#     - `_Zd[!la]*`: starts with `_Zd`, 4th char is not `l` or `a`
+#   `cc/libcxx/tests/symbol_version_test.py` checks the resulting `.so` to
+#   verify that only `operator new`/`delete` remain unversioned.
 def _write_version_script(ctx, soname, symbol_version):
     version_script = ctx.actions.declare_file(ctx.label.name + "/libc++_hermetic.lds")
     ctx.actions.write(
@@ -80,13 +114,16 @@ def _build_link_args(
         "-Wl,-z,defs",
         "-Wl,-z,relro",
         "-Wl,-z,noexecstack",
-        # Linked without crtbeginS.o/crtendS.o; prevent dlclose() from unmapping
-        # while __cxa_atexit handlers remain registered.
+        # Prevent dlclose() from unloading this library once loaded. Because we
+        # link with -nostdlib (without C runtime startup/teardown objects),
+        # static destructors registered via __cxa_atexit stay alive until
+        # process exit and would crash if the library were unmapped earlier.
         "-Wl,-z,nodelete",
         "-Wl,--as-needed",
         "-Wl,--build-id=none",
         "-Wl,-soname," + soname,
         "-Wl,--version-script," + version_script.path,
+        # Keep compiler-rt helper symbols private instead of re-exporting them.
         "-Wl,--exclude-libs," + ":".join([f.basename for f in builtins_files]),
         "-Wl,--whole-archive",
         libcxx_a.path,
@@ -144,16 +181,18 @@ def _hermetic_libcxx_so_impl(ctx):
         progress_message = "Linking {} with symbol version {}".format(soname, symbol_version),
     )
 
-    # Keep exec-configuration tools (e.g. protoc) statically linked and
-    # self-contained in action sandboxes without .so files.
+    # Build-time host tools (e.g. protoc) run directly inside action sandboxes
+    # without shared runtime libraries, so keep them statically linked against
+    # libc++.a and libc++abi.a in an isolated directory with no .so files.
     if ctx.configuration.is_tool_configuration():
         exec_libs = [_symlink(ctx, ctx.label.name + "_exec/" + f.basename, f) for f in (libcxx_a, libcxxabi_a)]
         linking_context = _linking_context(static = exec_libs)
     else:
         so_link = _symlink(ctx, ctx.label.name + "/" + unversioned_name, so_versioned) if unversioned_name != soname else so_versioned
 
-        # Also provide libc++.so / libc++abi.so symlinks so explicit -lc++ / -lc++abi
-        # resolves to the private-versioned shared library and records DT_NEEDED: <soname>.
+        # Also provide libc++.so / libc++abi.so symlinks so any explicit -lc++
+        # or -lc++abi linker flag resolves to this library and records its
+        # custom SONAME as a shared library dependency.
         additional_libs = ([so_versioned] if unversioned_name != soname else []) + [
             _symlink(ctx, ctx.label.name + "/" + name, so_versioned)
             for name in ("libc++.so", "libc++abi.so")

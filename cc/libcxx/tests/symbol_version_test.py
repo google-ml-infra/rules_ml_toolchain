@@ -22,7 +22,13 @@ import subprocess
 import sys
 import unittest
 
+# Itanium C++ ABI mangled prefixes for global operator new / operator delete:
+#   _Znw* = operator new,    _Zna* = operator new[]
+#   _Zdl* = operator delete, _Zda* = operator delete[]
 OPERATOR_NEW_DELETE_RE = re.compile(r"^_Z(nw|na|dl|da)")
+
+# Itanium C++ ABI mangled prefixes for libc++ / libc++abi runtime symbols
+# (std::* functions/methods, vtables/VTTs/typeinfo, and __cxa_* exception ABI).
 LIBCXX_SYMBOL_PREFIXES = (
     "_ZNSt",
     "_ZNKSt",
@@ -150,6 +156,8 @@ class LibcxxSymbolVersionTest(unittest.TestCase):
             self.assertEqual(bind, "WEAK", f"Expected WEAK binding for {name}")
             unversioned_names.add(name)
 
+        # Verify the four baseline overloads are exported unversioned:
+        # operator new(size_t), new[](size_t), delete(void*), delete[](void*).
         for required in ("_Znwm", "_Znam", "_ZdlPv", "_ZdaPv"):
             self.assertIn(required, unversioned_names)
 
