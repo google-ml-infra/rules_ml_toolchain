@@ -90,6 +90,8 @@ jobs:
             --repo_env=SYSROOT_DIST=linux_glibc_2_31 \
             --@rules_ml_toolchain//common:libcxx_soname=libc++_custom.so.99 \
             --@rules_ml_toolchain//common:libcxx_symbol_version=LIBCXX_CUSTOM_99 \
+            --test_env=EXPECTED_LIBCXX_SONAME=libc++_custom.so.99 \
+            --test_env=EXPECTED_LIBCXX_SYMBOL_VERSION=LIBCXX_CUSTOM_99 \
             --color=yes \
             --verbose_failures \
             --test_output=errors \

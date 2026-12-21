@@ -17,31 +17,18 @@ load("@llvm_linux_aarch64//:version.bzl", _LLVM_AARCH64_VERSION = "VERSION")
 load("@llvm_linux_x86_64//:version.bzl", _LLVM_X86_64_VERSION = "VERSION")
 load("@rules_cc//cc:defs.bzl", "cc_binary", "cc_import", "cc_library", "cc_test")
 load("@rules_python//python:defs.bzl", "py_test")
-load(":version_file.bzl", "write_string_flag")
 
 _LINUX_DYNAMIC_LIBCXX_COMPAT = select({
     "//common:is_dynamic_libcxx": ["@platforms//os:linux"],
     "//conditions:default": ["@platforms//:incompatible"],
 })
 
-_LLVM_VERSION = select({
-    "//common:is_linux_aarch64": _LLVM_AARCH64_VERSION,
-    "//conditions:default": _LLVM_X86_64_VERSION,
-})
-
-write_string_flag(
-    name = "expected_soname",
-    flag = "//common:libcxx_soname",
-    llvm_version = _LLVM_VERSION,
-    target_compatible_with = _LINUX_DYNAMIC_LIBCXX_COMPAT,
-)
-
-write_string_flag(
-    name = "expected_symbol_version",
-    flag = "//common:libcxx_symbol_version",
-    llvm_version = _LLVM_VERSION,
-    target_compatible_with = _LINUX_DYNAMIC_LIBCXX_COMPAT,
-)
+_SYMBOL_VERSION_TEST_ENV = {
+    "LIBCXX_SO": "$(rlocationpath //cc/libcxx:libc++_shared)",
+    "CONSUMER_BIN": "$(rlocationpath :runtime_test)",
+    "CONSUMER_SO": "$(rlocationpath :thrower_so)",
+    "READELF": "$(rlocationpath :llvm_readelf)",
+}
 
 cc_library(
     name = "thrower",
@@ -101,21 +88,15 @@ py_test(
     size = "small",
     srcs = ["symbol_version_test.py"],
     data = [
-        ":expected_soname",
-        ":expected_symbol_version",
         ":llvm_distro_libs",
         ":llvm_readelf",
         ":runtime_test",
         ":thrower_so",
         "//cc/libcxx:libc++_shared",
     ],
-    env = {
-        "EXPECTED_SONAME_FILE": "$(rlocationpath :expected_soname)",
-        "EXPECTED_VERSION_FILE": "$(rlocationpath :expected_symbol_version)",
-        "LIBCXX_SO": "$(rlocationpath //cc/libcxx:libc++_shared)",
-        "CONSUMER_BIN": "$(rlocationpath :runtime_test)",
-        "CONSUMER_SO": "$(rlocationpath :thrower_so)",
-        "READELF": "$(rlocationpath :llvm_readelf)",
-    },
+    env = select({
+        "//common:is_linux_aarch64": dict(_SYMBOL_VERSION_TEST_ENV, LLVM_VERSION = _LLVM_AARCH64_VERSION),
+        "//conditions:default": dict(_SYMBOL_VERSION_TEST_ENV, LLVM_VERSION = _LLVM_X86_64_VERSION),
+    }),
     target_compatible_with = _LINUX_DYNAMIC_LIBCXX_COMPAT,
 )

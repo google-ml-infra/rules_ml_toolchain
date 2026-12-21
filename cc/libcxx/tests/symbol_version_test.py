@@ -89,12 +89,15 @@ class LibcxxSymbolVersionTest(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        soname_file = _resolve_runfile(os.environ["EXPECTED_SONAME_FILE"])
-        with open(soname_file, encoding="utf-8") as f:
-            cls.expected_soname = f.read().strip()
-        version_file = _resolve_runfile(os.environ["EXPECTED_VERSION_FILE"])
-        with open(version_file, encoding="utf-8") as f:
-            cls.expected_version = f.read().strip()
+        llvm_version = os.environ["LLVM_VERSION"]
+        cls.expected_soname = os.environ.get(
+            "EXPECTED_LIBCXX_SONAME",
+            f"libc++_hermetic.so.{llvm_version}",
+        ).replace("{LLVM_VERSION}", llvm_version)
+        cls.expected_version = os.environ.get(
+            "EXPECTED_LIBCXX_SYMBOL_VERSION",
+            f"LIBCXX_HERMETIC_{llvm_version}",
+        ).replace("{LLVM_VERSION}", llvm_version)
         cls.libcxx_so = _resolve_runfile(os.environ["LIBCXX_SO"])
         cls.consumer_bin = _resolve_runfile(os.environ["CONSUMER_BIN"])
         cls.consumer_so = _resolve_runfile(os.environ["CONSUMER_SO"])
