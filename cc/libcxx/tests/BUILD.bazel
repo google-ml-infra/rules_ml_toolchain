@@ -75,6 +75,24 @@ cc_test(
     deps = [":thrower_import"],
 )
 
+alias(
+    name = "llvm_readelf",
+    actual = select({
+        "//common:is_linux_aarch64": "@llvm_linux_aarch64//:llvm-readelf",
+        "//conditions:default": "@llvm_linux_x86_64//:llvm-readelf",
+    }),
+    target_compatible_with = _LINUX_DYNAMIC_LIBCXX_COMPAT,
+)
+
+alias(
+    name = "llvm_distro_libs",
+    actual = select({
+        "//common:is_linux_aarch64": "@llvm_linux_aarch64//:distro_libs",
+        "//conditions:default": "@llvm_linux_x86_64//:distro_libs",
+    }),
+    target_compatible_with = _LINUX_DYNAMIC_LIBCXX_COMPAT,
+)
+
 # Verifies ELF contracts (SONAME, $ORIGIN RPATH, private symbol versioning with
 # unversioned WEAK new/delete, no system C++ runtime leaks) and dlopen coexistence
 # after RTLD_GLOBAL libstdc++.so.6.
@@ -85,6 +103,8 @@ py_test(
     data = [
         ":expected_soname",
         ":expected_symbol_version",
+        ":llvm_distro_libs",
+        ":llvm_readelf",
         ":runtime_test",
         ":thrower_so",
         "//cc/libcxx:libc++_shared",
@@ -95,6 +115,7 @@ py_test(
         "LIBCXX_SO": "$(rlocationpath //cc/libcxx:libc++_shared)",
         "CONSUMER_BIN": "$(rlocationpath :runtime_test)",
         "CONSUMER_SO": "$(rlocationpath :thrower_so)",
+        "READELF": "$(rlocationpath :llvm_readelf)",
     },
     target_compatible_with = _LINUX_DYNAMIC_LIBCXX_COMPAT,
 )

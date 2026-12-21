@@ -18,7 +18,6 @@
 import ctypes
 import os
 import re
-import shutil
 import subprocess
 import sys
 import unittest
@@ -41,10 +40,19 @@ FORBIDDEN_NEEDED = {
 }
 
 
+def _resolve_runfile(rlocation):
+    runfiles_dir = os.environ.get("RUNFILES_DIR") or os.environ.get("TEST_SRCDIR")
+    if runfiles_dir:
+        candidate = os.path.join(runfiles_dir, rlocation)
+        if os.path.exists(candidate):
+            return candidate
+    if os.path.exists(rlocation):
+        return rlocation
+    raise FileNotFoundError(f"Could not resolve runfile: {rlocation}")
+
+
 def _readelf(*args):
-    tool = shutil.which("readelf") or shutil.which("llvm-readelf")
-    if not tool:
-        raise RuntimeError("Neither readelf nor llvm-readelf found on PATH")
+    tool = _resolve_runfile(os.environ["READELF"])
     return subprocess.check_output([tool, *args], text=True)
 
 
@@ -52,7 +60,6 @@ def _dynamic_entries(path):
     out = _readelf("-d", "-W", path)
     needed = re.findall(r"\(NEEDED\)\s+Shared library:\s+\[([^\]]+)\]", out)
     sonames = re.findall(r"\(SONAME\)\s+Library soname:\s+\[([^\]]+)\]", out)
-    # GNU readelf prints `(FLAGS_1) Flags: NODELETE`; llvm-readelf prints `(FLAGS_1) NODELETE`.
     flags_1 = re.findall(r"\(FLAGS_1\)\s+(?:Flags:\s+)?(.+)", out)
     rpaths = []
     for entry in re.findall(
@@ -76,17 +83,6 @@ def _dynsyms(path):
         else:
             defined.append((sym_type, bind, vis, name))
     return defined, undefined
-
-
-def _resolve_runfile(rlocation):
-    runfiles_dir = os.environ.get("RUNFILES_DIR") or os.environ.get("TEST_SRCDIR")
-    if runfiles_dir:
-        candidate = os.path.join(runfiles_dir, rlocation)
-        if os.path.exists(candidate):
-            return candidate
-    if os.path.exists(rlocation):
-        return rlocation
-    raise FileNotFoundError(f"Could not resolve runfile: {rlocation}")
 
 
 class LibcxxSymbolVersionTest(unittest.TestCase):
