@@ -456,13 +456,18 @@ FEATURES_ESSENTIAL = [
 # Toolchain Configuration
 # =============================================================================
 
+_ROCM_HIPCC_RESOURCE_INCLUDE_DIRS = ([
+    "%package(@@" + hipcc_config().repo_name + "//rocm)%/" + hipcc_config().clang_resources_dir + "/include",
+    hipcc_config().clang_resources_dir_realpath + "/include",
+] if hipcc_config().clang_resources_dir else [])
+
 cc_toolchain_config(
     name = "config",
     archiver = ":_llvm_ar",
     c_compiler = ":_llvm_clang",
     cc_compiler = ":_llvm_clang++",
     compiler_features = FEATURES_ESSENTIAL,
-    cxx_builtin_include_directories = [],
+    cxx_builtin_include_directories = _ROCM_HIPCC_RESOURCE_INCLUDE_DIRS,
     linker = ":_llvm_ld",
     strip_tool = ":_llvm_strip",
     target_cpu = "x86_64",
