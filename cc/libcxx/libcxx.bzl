@@ -193,8 +193,8 @@ hermetic_libcxx_so = rule(
     },
     provides = [DefaultInfo, CcToolchainImportInfo],
     doc = """Relinks static libc++.a and libc++abi.a into a single shared library with a
-private ELF symbol version and custom SONAME (leaving replaceable global
-operator new/delete unversioned for sanitizer/allocator interposition).
+private ELF symbol version and custom SONAME (keep global operator new/delete unversioned so ld.so
+can bind them to unversioned overrides from sanitizers and custom allocators).
 
 Caveat: upstream LLVM's prebuilt archives are built on a newer host glibc than
 older sysroots (e.g. glibc 2.27). If a future LLVM release references newer
