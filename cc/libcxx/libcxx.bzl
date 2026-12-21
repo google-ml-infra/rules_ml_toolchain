@@ -142,7 +142,10 @@ def _hermetic_libcxx_so_impl(ctx):
     so_idx = soname.find(".so")
     unversioned_name = soname[:so_idx + 3] if so_idx >= 0 else soname
 
-    std_libs = {f.basename: f for f in ctx.attr.std_libs[CcToolchainImportInfo].linking_context.static_libraries.to_list()}
+    std_libs = {
+        f.basename: f
+        for f in ctx.attr.std_libs[CcToolchainImportInfo].linking_context.static_libraries.to_list()
+    }
     libcxx_a, libcxxabi_a = std_libs["libc++.a"], std_libs["libc++abi.a"]
 
     builtins_files = ctx.attr.libclang_rt[CcToolchainImportInfo].linking_context.static_libraries.to_list()
@@ -188,16 +191,21 @@ def _hermetic_libcxx_so_impl(ctx):
         exec_libs = [_symlink(ctx, ctx.label.name + "_exec/" + f.basename, f) for f in (libcxx_a, libcxxabi_a)]
         linking_context = _linking_context(static = exec_libs)
     else:
-        so_link = _symlink(ctx, ctx.label.name + "/" + unversioned_name, so_versioned) if unversioned_name != soname else so_versioned
+        if unversioned_name != soname:
+            so_link = _symlink(ctx, ctx.label.name + "/" + unversioned_name, so_versioned)
+            additional_libs = [so_versioned]
+        else:
+            so_link = so_versioned
+            additional_libs = []
 
         # Also provide libc++.so / libc++abi.so symlinks so any explicit -lc++
         # or -lc++abi linker flag resolves to this library and records its
         # custom SONAME as a shared library dependency.
-        additional_libs = ([so_versioned] if unversioned_name != soname else []) + [
+        additional_libs.extend([
             _symlink(ctx, ctx.label.name + "/" + name, so_versioned)
             for name in ("libc++.so", "libc++abi.so")
             if name not in (unversioned_name, soname)
-        ]
+        ])
         linking_context = _linking_context(dynamic = [so_link], additional = additional_libs)
 
     return [
