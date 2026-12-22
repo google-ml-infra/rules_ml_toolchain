@@ -200,6 +200,8 @@ def _hermetic_libcxx_so_impl(ctx):
         exec_libs = [_symlink(ctx, ctx.label.name + "_exec/" + f.basename, f) for f in (libcxx_a, libcxxabi_a)]
         linking_context = _linking_context(static = exec_libs)
     else:
+        # Expose an unversioned `.so` symlink for `-l<name>` linking when `soname`
+        # has a version suffix, and stage `so_versioned` via `additional_libs`.
         if unversioned_name != soname:
             so_link = _symlink(ctx, ctx.label.name + "/" + unversioned_name, so_versioned)
             additional_libs = [so_versioned]
