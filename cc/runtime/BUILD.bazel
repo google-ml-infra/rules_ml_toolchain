@@ -13,7 +13,7 @@
 # limitations under the License.
 # ==============================================================================
 
-load(":defs.bzl", "cc_runtimes_toolchain", "runtime_libs")
+load(":defs.bzl", "cc_runtime_toolchain", "runtime_libs")
 
 package(default_visibility = ["//visibility:public"])
 
@@ -37,21 +37,21 @@ runtime_libs(
     tags = ["manual"],
 )
 
-# cc_runtimes_toolchain implementations for @bazel_tools//tools/cpp:cc_runtimes_toolchain_type.
-cc_runtimes_toolchain(
+# cc_runtime_toolchain implementations for @bazel_tools//tools/cpp:cc_runtimes_toolchain_type.
+cc_runtime_toolchain(
     name = "linux_x86_64_linux_x86_64_runtimes_toolchain",
-    runtimes = [":linux_x86_64_linux_x86_64_runtime_libs"],
+    runtime = ":linux_x86_64_linux_x86_64_runtime_libs",
     tags = ["manual"],
 )
 
-cc_runtimes_toolchain(
+cc_runtime_toolchain(
     name = "linux_x86_64_linux_aarch64_runtimes_toolchain",
-    runtimes = [":linux_x86_64_linux_aarch64_runtime_libs"],
+    runtime = ":linux_x86_64_linux_aarch64_runtime_libs",
     tags = ["manual"],
 )
 
-cc_runtimes_toolchain(
+cc_runtime_toolchain(
     name = "linux_aarch64_linux_aarch64_runtimes_toolchain",
-    runtimes = [":linux_aarch64_linux_aarch64_runtime_libs"],
+    runtime = ":linux_aarch64_linux_aarch64_runtime_libs",
     tags = ["manual"],
 )
