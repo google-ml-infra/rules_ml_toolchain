@@ -142,6 +142,14 @@ CUDA_REDIST_JSON_DICT = {
         "https://developer.download.nvidia.com/compute/cuda/redist/redistrib_13.4.1.json",
         "e24677584a7161a69f370271fc638b252a0e77e48bdf5fccf1862bae028c08d5",
     ],
+    "13.5.0": [
+        "https://developer.download.nvidia.com/compute/cuda/redist/redistrib_13.5.0.json",
+        "401529e951b845788177f999c0756c520c4d0db1cd4cd05c0a295e331884b596",
+    ],
+    "13.5.1": [
+        "https://developer.download.nvidia.com/compute/cuda/redist/redistrib_13.5.1.json",
+        "81f1329f2a63653bbc90ca8c4bdbb818490faa2f44073e48085fb72fe8bff443",
+    ],
 }
 
 MIRRORED_TARS_CUDA_REDIST_JSON_DICT = {
