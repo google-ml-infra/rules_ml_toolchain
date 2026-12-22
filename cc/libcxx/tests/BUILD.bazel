@@ -80,9 +80,9 @@ alias(
     target_compatible_with = _LINUX_DYNAMIC_LIBCXX_COMPAT,
 )
 
-# Verifies ELF contracts (SONAME, $ORIGIN RPATH, private symbol versioning with
-# unversioned WEAK new/delete, no system C++ runtime leaks) and dlopen coexistence
-# after RTLD_GLOBAL libstdc++.so.6.
+# Verifies ELF contracts (SONAME, $ORIGIN RPATH, private symbol versioning on
+# all exports, no system C++ runtime leaks) and dlopen coexistence after
+# RTLD_GLOBAL libstdc++.so.6.
 py_test(
     name = "symbol_version_test",
     size = "small",

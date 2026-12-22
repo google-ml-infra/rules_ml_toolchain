@@ -126,46 +126,41 @@ class LibcxxSymbolVersionTest(unittest.TestCase):
     def test_libcxx_shared_symbol_versions(self):
         defined, _ = _dynsyms(self.libcxx_so)
         suffix = "@@" + self.expected_version
-        versioned = []
+        versioned = {}
         unversioned = []
         wrong_version = []
 
         for _, bind, _, name in defined:
             if name.endswith(suffix):
-                versioned.append(name[: -len(suffix)])
+                versioned[name[: -len(suffix)]] = bind
             elif "@" in name:
                 wrong_version.append(name)
             else:
                 unversioned.append((bind, name))
 
         self.assertEqual(wrong_version, [])
+        self.assertEqual(
+            unversioned,
+            [],
+            f"Unexpected unversioned symbols exported by {self.expected_soname}: {unversioned}",
+        )
         self.assertIn("__cxa_throw", versioned)
         self.assertTrue(
             any(s.startswith("_ZNSt3__1") for s in versioned),
             "Expected versioned std::__1 symbols",
         )
 
-        # Only replaceable global operator new/delete should remain unversioned.
-        unversioned_names = set()
-        for bind, name in unversioned:
-            self.assertRegex(
-                name,
-                OPERATOR_NEW_DELETE_RE,
-                f"Unexpected unversioned symbol exported by {self.expected_soname}: {name}",
-            )
-            self.assertEqual(bind, "WEAK", f"Expected WEAK binding for {name}")
-            unversioned_names.add(name)
-
-        # Verify the four baseline overloads are exported unversioned:
+        # Verify the four baseline operator new/delete overloads are exported
+        # with the private version and WEAK binding (allowing unversioned
+        # sanitizer/allocator overrides via glibc ld.so):
         # operator new(size_t), new[](size_t), delete(void*), delete[](void*).
         for required in ("_Znwm", "_Znam", "_ZdlPv", "_ZdaPv"):
-            self.assertIn(required, unversioned_names)
-
-        # Ensure no operator new/delete accidentally got versioned.
-        versioned_new_delete = [
-            s for s in versioned if OPERATOR_NEW_DELETE_RE.match(s)
-        ]
-        self.assertEqual(versioned_new_delete, [])
+            self.assertIn(required, versioned)
+            self.assertEqual(
+                versioned[required],
+                "WEAK",
+                f"Expected WEAK binding for {required}",
+            )
 
     def _assert_consumer(self, path, require_undef_new_delete=False):
         needed, _, _, rpaths = _dynamic_entries(path)
@@ -180,10 +175,9 @@ class LibcxxSymbolVersionTest(unittest.TestCase):
         for _, _, _, name in undefined:
             base = name.split("@", 1)[0]
             if OPERATOR_NEW_DELETE_RE.match(base):
-                self.assertNotIn(
-                    "@",
-                    name,
-                    f"Expected unversioned operator new/delete reference in {path}: {name}",
+                self.assertTrue(
+                    name.endswith(suffix),
+                    f"Expected {suffix} version on operator new/delete reference in {path}: {name}",
                 )
                 undef_new_delete.append(name)
             elif base.startswith(LIBCXX_SYMBOL_PREFIXES) or base == "__gxx_personality_v0":
@@ -197,7 +191,7 @@ class LibcxxSymbolVersionTest(unittest.TestCase):
         if require_undef_new_delete:
             self.assertTrue(
                 undef_new_delete,
-                f"Expected unversioned operator new/delete refs in {path}",
+                f"Expected versioned operator new/delete refs in {path}",
             )
 
     def test_consumer_binary_and_shared_lib(self):

@@ -38,57 +38,19 @@ def _linking_context(dynamic = [], static = [], additional = []):
         additional_libs = depset(additional),
     )
 
-# Generates an ELF linker version script that tags every exported symbol with
-# `symbol_version` (e.g. LIBCXX_HERMETIC_22) EXCEPT global `operator new` and
-# `operator delete`.
-#
-# Why `operator new` and `operator delete` must stay unversioned:
-#   Sanitizers (ASan/TSan) and custom allocators (TCMalloc, jemalloc, user
-#   overrides) define unversioned global `operator new`/`delete` symbols. On
-#   Linux, the dynamic linker (`ld.so`) matches both symbol name and version,
-#   so if our library tagged them with a custom version, `ld.so` would bypass
-#   the sanitizer/allocator overrides and call our library's default allocator.
-#
-# Why `_Znw*`, `_Zna*`, `_Zdl*`, and `_Zda*` match `operator new`/`delete`:
-#   On Linux, C++ compilers mangle names using the Itanium C++ ABI, where every
-#   C++ symbol starts with `_Z` followed by a fixed two-letter code for global
-#   operators:
-#     - `_Znw*` -> `operator new(...)`      (e.g. `_Znwm` = `operator new(size_t)`)
-#     - `_Zna*` -> `operator new[](...)`    (e.g. `_Znam` = `operator new[](size_t)`)
-#     - `_Zdl*` -> `operator delete(...)`   (e.g. `_ZdlPv` = `operator delete(void*)`)
-#     - `_Zda*` -> `operator delete[](...)` (e.g. `_ZdaPv` = `operator delete[](void*)`)
-#   Regular C++ symbols cannot match these prefixes because after `_Z`,
-#   namespaces/classes use uppercase `N`, `std::` uses uppercase `S`, RTTI and
-#   vtables use uppercase `T`, and top-level names start with a length digit
-#   (e.g. `_Z3foo`).
-#
-# Why the glob patterns below are written as negative character classes:
-#   `ld.lld` version scripts have no "match everything except X" syntax, and
-#   forbid combining a named version block (`MYVER { ... };`) with an
-#   unversioned block (`{ global: ...; };`). Putting `new`/`delete` under
-#   `local:` would hide them completely instead of exporting them. However, any
-#   symbol that matches NO pattern (when there is no `local: *;`) stays exported
-#   as an unversioned global symbol. So we match the exact complement of
-#   `_Znw*`/`_Zna*`/`_Zdl*`/`_Zda*` one character position at a time:
-#     - `[!_]*`    : anything not starting with `_`
-#     - `_[!Z]*`   : starts with `_`, 2nd char is not `Z` (e.g. `__cxa_throw`)
-#     - `_Z[!nd]*` : starts with `_Z`, 3rd char is not `n` or `d` (e.g. `_ZNSt3__1...`)
-#     - `_Zn[!wa]*`: starts with `_Zn`, 4th char is not `w` or `a`
-#     - `_Zd[!la]*`: starts with `_Zd`, 4th char is not `l` or `a`
-#   `cc/libcxx/tests/symbol_version_test.py` checks the resulting `.so` to
-#   verify that only `operator new`/`delete` remain unversioned.
+# Generates an ELF linker version script tagging every exported symbol with
+# `symbol_version` (e.g. LIBCXX_HERMETIC_22) so this library cannot collide
+# with system libstdc++ or another libc++. Unversioned sanitizers (ASan/TSan)
+# and custom allocators (jemalloc, tcmalloc, user overrides) still intercept
+# global `operator new`/`delete` via glibc ld.so's unversioned-definition
+# fallback (the same way they intercept libstdc++.so.6's @@GLIBCXX_3.4).
 def _write_version_script(ctx, soname, symbol_version):
     version_script = ctx.actions.declare_file(ctx.label.name + "/libc++_hermetic.lds")
     ctx.actions.write(
         output = version_script,
         content = """# Auto-generated linker version script for {soname}.
 {version} {{
-  global:
-    [!_]*;
-    _[!Z]*;
-    _Z[!nd]*;
-    _Zn[!wa]*;
-    _Zd[!la]*;
+  global: *;
 }};
 """.format(soname = soname, version = symbol_version),
     )
@@ -251,8 +213,7 @@ hermetic_libcxx_so = rule(
     },
     provides = [DefaultInfo, CcToolchainImportInfo],
     doc = """Relinks static libc++.a and libc++abi.a into a single shared library with a
-private ELF symbol version and custom SONAME (keep global operator new/delete unversioned so ld.so
-can bind them to unversioned overrides from sanitizers and custom allocators).
+private ELF symbol version and custom SONAME.
 
 Caveat: upstream LLVM's prebuilt archives are built on a newer host glibc than
 older sysroots (e.g. glibc 2.27). If a future LLVM release references newer

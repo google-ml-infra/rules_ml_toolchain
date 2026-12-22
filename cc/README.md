@@ -104,7 +104,7 @@ build:linux --@rules_ml_toolchain//common:stdlib=libc++
 build:linux --@rules_ml_toolchain//common:static_libcxx=true
 ```
 
-To link dynamically against a combined `libc++` + `libc++abi` shared library (default SONAME `libc++_hermetic.so.{LLVM_VERSION}`) with a private ELF symbol version (default `LIBCXX_HERMETIC_{LLVM_VERSION}`, leaving replaceable global `operator new`/`operator delete` unversioned for sanitizer/allocator interposition):
+To link dynamically against a combined `libc++` + `libc++abi` shared library (default SONAME `libc++_hermetic.so.{LLVM_VERSION}`) with a private ELF symbol version (default `LIBCXX_HERMETIC_{LLVM_VERSION}`):
 ```
 common --enable_platform_specific_config
 

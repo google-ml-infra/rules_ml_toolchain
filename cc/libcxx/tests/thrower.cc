@@ -25,8 +25,8 @@ void throw_runtime_error(const char* message) {
 
 std::size_t exercise_heap_alloc(const char* prefix) {
   // Call global `new`/`delete` directly so this shared library carries
-  // undefined `operator new`/`delete` symbols (verified as unversioned by
-  // symbol_version_test.py), and also trigger allocations inside libc++.
+  // undefined `operator new`/`delete` symbols (verified as privately versioned
+  // by symbol_version_test.py), and also trigger allocations inside libc++.
   char* marker = new char(':');
   std::ostringstream oss;
   oss << prefix << *marker << std::string(256, 'x');
