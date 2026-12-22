@@ -111,15 +111,24 @@ def _build_link_args(
         "--ld-path=" + ctx.file.ld.path,
         "-shared",
         "-nostdlib",
+        # Fail at link time if any symbol is unresolved (e.g. a glibc symbol
+        # missing from the target sysroot) instead of failing later at runtime.
         "-Wl,-z,defs",
+        # Mark relocation tables read-only after dynamic loading (RELRO) to
+        # harden against memory-corruption overwrites.
         "-Wl,-z,relro",
+        # Mark the stack non-executable even if an input archive object omits
+        # stack-permission metadata.
         "-Wl,-z,noexecstack",
         # Prevent dlclose() from unloading this library once loaded. Because we
         # link with -nostdlib (without C runtime startup/teardown objects),
         # static destructors registered via __cxa_atexit stay alive until
         # process exit and would crash if the library were unmapped earlier.
         "-Wl,-z,nodelete",
+        # Only record shared-library dependencies (e.g. -lm, -ldl, -lpthread)
+        # that are actually referenced by libc++/libc++abi.
         "-Wl,--as-needed",
+        # Omit the linker build-id note for deterministic, reproducible outputs.
         "-Wl,--build-id=none",
         "-Wl,-soname," + soname,
         "-Wl,--version-script," + version_script.path,
