@@ -13,8 +13,7 @@
 # limitations under the License.
 # ==============================================================================
 
-load(":cc_runtimes_toolchain.bzl", "cc_runtimes_toolchain")
-load(":runtime_libs.bzl", "runtime_libs")
+load(":defs.bzl", "cc_runtimes_toolchain", "runtime_libs")
 
 package(default_visibility = ["//visibility:public"])
 
