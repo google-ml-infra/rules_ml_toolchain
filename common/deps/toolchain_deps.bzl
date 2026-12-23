@@ -16,6 +16,7 @@
 load("@bazel_tools//tools/build_defs/repo:http.bzl", "http_archive")
 load("//cc/impls/darwin_aarch64_darwin_aarch64:darwin_local_config_cc.bzl", "darwin_local_config_cc")
 load("//cc/llvms:llvm.bzl", "llvm")
+load("//cc/llvms/local:local_llvm_configure.bzl", "local_llvm_configure")
 load("//cc/sysroots:macos_sdk.bzl", "macos_sdk")
 load("//cc/sysroots:sysroot.bzl", "sysroot")
 load("//cc/sysroots:windows_msvc.bzl", "windows_msvc")
@@ -175,6 +176,12 @@ def toolchain_deps():
                 "@llvm22_linux_x86_64//:all": "22",
             },
             build_file_tpl = Label("//cc/llvms:llvm_linux.BUILD.tpl"),
+        )
+
+    if "local_llvm_linux_x86_64" not in native.existing_rules():
+        local_llvm_configure(
+            name = "local_llvm_linux_x86_64",
+            build_file_tpl = Label("//cc/llvms/local:local_llvm_linux.BUILD.tpl"),
         )
 
     if "llvm18_linux_x86_64" not in native.existing_rules():

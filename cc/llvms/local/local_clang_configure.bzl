@@ -12,10 +12,14 @@ Then in BUILD files:
 """
 
 load(
+    "//cc/llvms/local:clang_detect.bzl",
+    "find_clang",
+    "get_clang_resource_dir",
+    "get_clang_version",
+)
+load(
     "//common:common.bzl",
-    "execute",
     "get_host_environ",
-    "which",
 )
 load(
     "//gpu:compiler_common_tools.bzl",
@@ -24,44 +28,10 @@ load(
 
 _CLANG_COMPILER_PATH = "CLANG_COMPILER_PATH"
 
-def _find_clang(repository_ctx):
-    """Find the clang compiler path."""
-    clang_path = get_host_environ(repository_ctx, _CLANG_COMPILER_PATH)
-    if clang_path:
-        if clang_path.startswith("/"):
-            return clang_path
-
-        # Try to find it in PATH
-        found = which(repository_ctx, clang_path)
-        if found:
-            return found
-
-    return None
-
-def _get_clang_resource_dir(repository_ctx, clang_path):
-    """Get clang resource directory using -print-resource-dir."""
-    result = execute(repository_ctx, [clang_path, "-print-resource-dir"])
-    if result.return_code == 0:
-        return result.stdout.strip()
-    return ""
-
-def _get_clang_version(repository_ctx, clang_path):
-    """Get clang version."""
-    result = execute(repository_ctx, [clang_path, "--version"])
-    if result.return_code == 0:
-        # Parse "clang version X.Y.Z" or "Ubuntu clang version X.Y.Z"
-        for line in result.stdout.split("\n"):
-            if "clang version" in line.lower():
-                parts = line.split(" ")
-                for i, part in enumerate(parts):
-                    if part == "version" and i + 1 < len(parts):
-                        return parts[i + 1]
-    return ""
-
 def _local_clang_configure_impl(repository_ctx):
     """Implementation of local_clang_configure repository rule."""
 
-    clang_path = _find_clang(repository_ctx)
+    clang_path = find_clang(repository_ctx)
 
     if not clang_path:
         # Clang not found - generate empty configuration
@@ -75,8 +45,8 @@ def _local_clang_configure_impl(repository_ctx):
         }
     else:
         # Clang found - detect configuration
-        resource_dir = _get_clang_resource_dir(repository_ctx, clang_path)
-        version = _get_clang_version(repository_ctx, clang_path)
+        resource_dir = get_clang_resource_dir(repository_ctx, clang_path)
+        version = get_clang_version(repository_ctx, clang_path)
         include_dir = resource_dir + "/include" if resource_dir else ""
 
         # Get all include directories
