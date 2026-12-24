@@ -203,6 +203,25 @@ def SplitCombinedFlags(argv):
     return split_flags
 
 
+def IsHostClangHeaderPath(path):
+    """Checks whether path holds headers of the host clang.
+
+    Its builtin headers only work with the clang they ship with, so they must
+    not be passed to hipcc, which provides its own.
+
+    Args:
+        path: An include directory from the command line.
+
+    Returns:
+        True for the builtin headers of the hermetic LLVM
+        (llvm*/lib/clang/<version>/include) and for any header directory of the
+        system clang exposed by local_llvm_configure (local_llvm_*).
+    """
+    # Replace + with / for Bzlmod canonical repo names
+    path = path.replace("+", "/")
+    return ("/llvm" in path and "/clang/" in path) or "/local_llvm_" in path
+
+
 def InvokeHipcc(argv, log=False):
     """Invoke hipcc for GPU device code compilation.
 
@@ -218,7 +237,7 @@ def InvokeHipcc(argv, log=False):
         Exit status from the hipcc subprocess.
 
     Notes:
-        - Filters out hermetic LLVM headers (conflict with ROCm's LLVM)
+        - Filters out host clang headers (conflict with ROCm's LLVM)
         - Filters out --sysroot=/ for GPU compilation (system headers incompatible)
         - Always uses hermetic sysroot headers for device-compatible standard library
         - Adds ROCm's cuda_wrappers for device-compatible <new>, <cmath>, etc.
@@ -253,9 +272,8 @@ def InvokeHipcc(argv, log=False):
             gpu_compiler_options.extend(["-iquote", p])
     if args.isystem:
         for p in sum(args.isystem, []):
-            # Skip hermetic LLVM headers - ROCm provides its own
-            # Replace + with / for Bzlmod canonical repo name
-            if "/llvm" in p.replace("+", "/") and "/clang/" in p:
+            # Skip host clang headers - ROCm provides its own
+            if IsHostClangHeaderPath(p):
                 continue
             gpu_compiler_options.extend(["-isystem", p])
     if args.sysroot:
@@ -353,12 +371,11 @@ def InvokeHipcc(argv, log=False):
     else:
         cmd.append("-g")
 
-    # Add include paths (filter hermetic LLVM headers)
+    # Add include paths (filter host clang headers)
     for inc in include_options:
-        # Skip hermetic LLVM headers - they conflict with ROCm's headers
+        # Skip host clang headers - they conflict with ROCm's headers
         # ROCm provides its own LLVM headers (including cuda_wrappers) via --rocm-path
-        # Replace + with / for Bzlmod canonical repo name
-        if "/llvm" in inc.replace("+", "/") and "/clang/" in inc:
+        if IsHostClangHeaderPath(inc):
             continue
         cmd.extend(["-I", inc])
 
