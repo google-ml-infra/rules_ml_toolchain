@@ -439,6 +439,7 @@ FEATURES_ESSENTIAL = [
 
     # Other flags
     "//cc/features:allow_shlib_undefined",
+    "//cc/features:exclude_libstdcxx_fs",
     "//cc/features:supports_dynamic_linker",
     "//cc/features:supports_start_end_lib_feature",
 
