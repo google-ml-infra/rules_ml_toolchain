@@ -191,6 +191,7 @@ use_repo(
     "llvm_linux_aarch64",
     "llvm_linux_x86_64",
     "llvm_windows_x86_64",
+    "local_llvm_linux_x86_64",
     "sysroot_darwin_aarch64",
     "sysroot_linux_aarch64",
     "sysroot_linux_aarch64_glibc_2_27",

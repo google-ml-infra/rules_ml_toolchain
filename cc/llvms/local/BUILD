@@ -18,4 +18,5 @@ package(default_visibility = ["//visibility:public"])
 exports_files([
     "clang_info.bzl.tpl",
     "local_clang_configure.bzl",
+    "local_llvm_linux.BUILD.tpl",
 ])
