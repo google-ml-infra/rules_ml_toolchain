@@ -22,13 +22,9 @@ import subprocess
 import sys
 import unittest
 
-# Itanium C++ ABI mangled prefixes for global operator new / operator delete:
-#   _Znw* = operator new,    _Zna* = operator new[]
-#   _Zdl* = operator delete, _Zda* = operator delete[]
-OPERATOR_NEW_DELETE_RE = re.compile(r"^_Z(nw|na|dl|da)")
-
 # Itanium C++ ABI mangled prefixes for libc++ / libc++abi runtime symbols
-# (std::* functions/methods, vtables/VTTs/typeinfo, and __cxa_* exception ABI).
+# (std::* functions/methods, vtables/VTTs/typeinfo, __cxa_* exception ABI,
+# and global operator new/delete _Znw*/_Zna*/_Zdl*/_Zda*).
 LIBCXX_SYMBOL_PREFIXES = (
     "_ZNSt",
     "_ZNKSt",
@@ -37,6 +33,10 @@ LIBCXX_SYMBOL_PREFIXES = (
     "_ZTISt",
     "_ZSt",
     "__cxa_",
+    "_Znw",
+    "_Zna",
+    "_Zdl",
+    "_Zda",
 )
 FORBIDDEN_NEEDED = {
     "libc++.so.1",
@@ -162,7 +162,7 @@ class LibcxxSymbolVersionTest(unittest.TestCase):
                 f"Expected WEAK binding for {required}",
             )
 
-    def _assert_consumer(self, path, require_undef_new_delete=False):
+    def _assert_consumer(self, path):
         needed, _, _, rpaths = _dynamic_entries(path)
         self.assertEqual(needed.count(self.expected_soname), 1, f"{path}: {needed}")
         self.assertEqual(set(needed) & FORBIDDEN_NEEDED, set())
@@ -171,16 +171,9 @@ class LibcxxSymbolVersionTest(unittest.TestCase):
         _, undefined = _dynsyms(path)
         suffix = "@" + self.expected_version
         cxa_or_std = []
-        undef_new_delete = []
         for _, _, _, name in undefined:
             base = name.split("@", 1)[0]
-            if OPERATOR_NEW_DELETE_RE.match(base):
-                self.assertTrue(
-                    name.endswith(suffix),
-                    f"Expected {suffix} version on operator new/delete reference in {path}: {name}",
-                )
-                undef_new_delete.append(name)
-            elif base.startswith(LIBCXX_SYMBOL_PREFIXES) or base == "__gxx_personality_v0":
+            if base.startswith(LIBCXX_SYMBOL_PREFIXES) or base == "__gxx_personality_v0":
                 self.assertTrue(
                     name.endswith(suffix),
                     f"Expected {suffix} version on {name} in {path}",
@@ -188,15 +181,10 @@ class LibcxxSymbolVersionTest(unittest.TestCase):
                 cxa_or_std.append(name)
 
         self.assertTrue(cxa_or_std, f"Expected libc++/libc++abi refs in {path}")
-        if require_undef_new_delete:
-            self.assertTrue(
-                undef_new_delete,
-                f"Expected versioned operator new/delete refs in {path}",
-            )
 
     def test_consumer_binary_and_shared_lib(self):
         self._assert_consumer(self.consumer_bin)
-        self._assert_consumer(self.consumer_so, require_undef_new_delete=True)
+        self._assert_consumer(self.consumer_so)
 
     def test_dlopen_after_rtld_global_libstdcxx(self):
         # Python itself does not link libc++_hermetic.so.X, so loading
