@@ -156,6 +156,8 @@ cc_toolchain_config(
     c_compiler = "@oneapi//:clang",
     cc_compiler = "@oneapi//:clang++",
     compiler_features = [
+        "//cc/features:include_paths",
+        "//cc/features:external_include_paths",
         ":imports_feature",
         "@oneapi//:binaries",
 

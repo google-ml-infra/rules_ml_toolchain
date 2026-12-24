@@ -152,7 +152,6 @@ toolchain(
         "//common:is_rocm_enabled",
         "//common:is_cuda_disabled",
         "//common:is_sycl_disabled",
-        "//common:is_hermetic_cc_enabled",
     ],
     toolchain = "//cc/impls/linux_x86_64_linux_x86_64_rocm:toolchain",
     toolchain_type = "@bazel_tools//tools/cpp:toolchain_type",
@@ -255,4 +254,3 @@ toolchain(
     toolchain = "//cc/impls/windows_x86_64_windows_x86_64:toolchain",
     toolchain_type = "@bazel_tools//tools/cpp:toolchain_type",
 )
-

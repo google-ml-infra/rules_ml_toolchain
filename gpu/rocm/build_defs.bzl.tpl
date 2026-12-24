@@ -34,6 +34,8 @@ def hipcc_config():
             - miopen_version: MIOpen version number
             - clang_version: Clang version string
             - clang_resources_dir: Clang resource dir, relative to rocm_path
+            - clang_resources_dir_realpath: Clang resource dir, as an
+              absolute, symlink-resolved path
             - lib_paths: List of library paths (for multiple ROCm paths setup)
             - hipcc_env: Environment variables for hipcc (semicolon-separated KEY=VALUE pairs)
     """
@@ -45,6 +47,7 @@ def hipcc_config():
         rocm_root = "%{rocm_root}",
         clang_version = "%{clang_version}",
         clang_resources_dir = "%{clang_resources_dir}",
+        clang_resources_dir_realpath = "%{clang_resources_dir_realpath}",
         hipcc_env = "%{hipcc_env}",
     )
 

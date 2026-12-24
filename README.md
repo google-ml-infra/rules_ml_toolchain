@@ -1,4 +1,11 @@
-# Hermetic Toolchains for ML
+<h1>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset=".github/assets/logo-dark.svg">
+    <source media="(prefers-color-scheme: light)" srcset=".github/assets/logo-light.svg">
+    <img alt="rules_ml_toolchain" src=".github/assets/logo-light.svg" width="124" align="absmiddle">
+  </picture>
+  Hermetic Toolchains for ML
+</h1>
 
 `rules_ml_toolchain` provides toolchains for ML projects to achieve reproducible, consistent, and isolated builds across Linux, macOS, and Windows.
 

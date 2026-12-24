@@ -87,8 +87,10 @@ def _clang_info(repository_ctx):
 
     Returns:
       A struct with a clang_version field holding the major version, e.g. "22",
-      and a clang_resources_dir field holding the resource directory relative
-      to the distribution root, e.g. "lib/llvm/lib/clang/22".
+      a clang_resources_dir field holding the resource directory relative
+      to the distribution root, e.g. "lib/llvm/lib/clang/22", and a
+      clang_resources_dir_realpath field holding the same directory as an
+      absolute, symlink-resolved path.
     """
     clang = repository_ctx.path(_DISTRIBUTION_PATH + "/lib/llvm/bin/clang")
     if not clang.exists:
@@ -120,6 +122,7 @@ def _clang_info(repository_ctx):
     return struct(
         clang_version = clang_version,
         clang_resources_dir = str(resources_dir)[len(str(distribution_dir)) + 1:],
+        clang_resources_dir_realpath = str(resources_dir),
     )
 
 def _hipcc_env(repository_ctx):
@@ -162,6 +165,8 @@ def _get_rocm_config(repository_ctx, bash_bin, install_path):
         clang_version: The clang version in ROCm's LLVM.
         clang_resources_dir: Resource dir of ROCm's clang, relative to the
           distribution root.
+        clang_resources_dir_realpath: Resource dir of ROCm's clang, as an
+          absolute, symlink-resolved path.
         install_path: Original install path.
         rocm_lib_paths: List of lib paths (for multiple paths setup).
     """
@@ -171,6 +176,7 @@ def _get_rocm_config(repository_ctx, bash_bin, install_path):
         rocm_toolkit_path = _DISTRIBUTION_PATH,
         clang_version = clang_info.clang_version,
         clang_resources_dir = clang_info.clang_resources_dir,
+        clang_resources_dir_realpath = clang_info.clang_resources_dir_realpath,
         install_path = install_path,
     )
 
@@ -275,6 +281,7 @@ def _create_dummy_repository(repository_ctx):
         "%{hipcc_path}": "",
         "%{clang_version}": "",
         "%{clang_resources_dir}": "",
+        "%{clang_resources_dir_realpath}": "",
     }
 
     _tpl(repository_ctx, "rocm:BUILD", stub_dict)
@@ -312,6 +319,7 @@ def _setup_rocm_repository(repository_ctx):
         "%{hipcc_path}": hipcc_path_relative,
         "%{clang_version}": rocm_config.clang_version,
         "%{clang_resources_dir}": rocm_config.clang_resources_dir,
+        "%{clang_resources_dir_realpath}": rocm_config.clang_resources_dir_realpath,
         "%{hipcc_env}": _hipcc_env(repository_ctx),
     }
 
