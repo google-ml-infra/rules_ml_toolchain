@@ -255,16 +255,10 @@ sycl_configure(name = "local_config_sycl")
 # Download ROCm redistributable
 load(
     "//gpu/rocm:rocm_hermetic_download.bzl",
-    "ROCM_SHA256",
-    "ROCM_URL",
     "rocm_hermetic_download",
 )
 
-rocm_hermetic_download(
-    name = "rocm_redist_dist",
-    sha256 = ROCM_SHA256,
-    url = ROCM_URL,
-)
+rocm_hermetic_download(name = "rocm_redist_dist")
 
 load("//gpu/rocm:hipcc_configure.bzl", "hipcc_configure")
 
