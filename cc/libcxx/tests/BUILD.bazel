@@ -1,0 +1,102 @@
+# Copyright 2026 Google LLC
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     https://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+# ==============================================================================
+
+load("@llvm_linux_aarch64//:version.bzl", _LLVM_AARCH64_VERSION = "VERSION")
+load("@llvm_linux_x86_64//:version.bzl", _LLVM_X86_64_VERSION = "VERSION")
+load("@rules_cc//cc:defs.bzl", "cc_binary", "cc_import", "cc_library", "cc_test")
+load("@rules_python//python:defs.bzl", "py_test")
+
+_LINUX_DYNAMIC_LIBCXX_COMPAT = select({
+    "//common:is_dynamic_libcxx": ["@platforms//os:linux"],
+    "//conditions:default": ["@platforms//:incompatible"],
+})
+
+_SYMBOL_VERSION_TEST_ENV = {
+    "LIBCXX_SO": "$(rlocationpath //cc/libcxx:libc++_shared)",
+    "CONSUMER_BIN": "$(rlocationpath :runtime_test)",
+    "CONSUMER_SO": "$(rlocationpath :thrower_so)",
+    "READELF": "$(rlocationpath :llvm_readelf)",
+}
+
+cc_library(
+    name = "thrower",
+    srcs = ["thrower.cc"],
+    hdrs = ["thrower.h"],
+    target_compatible_with = _LINUX_DYNAMIC_LIBCXX_COMPAT,
+    alwayslink = True,
+)
+
+cc_binary(
+    name = "thrower_so",
+    linkshared = True,
+    target_compatible_with = _LINUX_DYNAMIC_LIBCXX_COMPAT,
+    deps = [":thrower"],
+)
+
+cc_import(
+    name = "thrower_import",
+    hdrs = ["thrower.h"],
+    shared_library = ":thrower_so",
+    target_compatible_with = _LINUX_DYNAMIC_LIBCXX_COMPAT,
+)
+
+# Verifies cross-DSO exceptions, strict DSO/libc++ operator new/delete interposition,
+# and runfiles/RPATH loading of libc++_hermetic.so.X.
+cc_test(
+    name = "runtime_test",
+    size = "small",
+    srcs = ["runtime_test.cc"],
+    target_compatible_with = _LINUX_DYNAMIC_LIBCXX_COMPAT,
+    deps = [":thrower_import"],
+)
+
+alias(
+    name = "llvm_readelf",
+    actual = select({
+        "//common:is_linux_aarch64": "@llvm_linux_aarch64//:llvm-readelf",
+        "//conditions:default": "@llvm_linux_x86_64//:llvm-readelf",
+    }),
+    target_compatible_with = _LINUX_DYNAMIC_LIBCXX_COMPAT,
+)
+
+alias(
+    name = "llvm_distro_libs",
+    actual = select({
+        "//common:is_linux_aarch64": "@llvm_linux_aarch64//:distro_libs",
+        "//conditions:default": "@llvm_linux_x86_64//:distro_libs",
+    }),
+    target_compatible_with = _LINUX_DYNAMIC_LIBCXX_COMPAT,
+)
+
+# Verifies ELF contracts (SONAME, $ORIGIN RPATH, private symbol versioning on
+# all exports, no system C++ runtime leaks) and dlopen coexistence after
+# RTLD_GLOBAL libstdc++.so.6.
+py_test(
+    name = "symbol_version_test",
+    size = "small",
+    srcs = ["symbol_version_test.py"],
+    data = [
+        ":llvm_distro_libs",
+        ":llvm_readelf",
+        ":runtime_test",
+        ":thrower_so",
+        "//cc/libcxx:libc++_shared",
+    ],
+    env = select({
+        "//common:is_linux_aarch64": dict(_SYMBOL_VERSION_TEST_ENV, LLVM_VERSION = _LLVM_AARCH64_VERSION),
+        "//conditions:default": dict(_SYMBOL_VERSION_TEST_ENV, LLVM_VERSION = _LLVM_X86_64_VERSION),
+    }),
+    target_compatible_with = _LINUX_DYNAMIC_LIBCXX_COMPAT,
+)
