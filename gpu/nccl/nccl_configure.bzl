@@ -21,6 +21,11 @@ load(
     "use_cuda_redistributions",
 )
 load(
+    "//cc:constants.bzl",
+    "USE_HERMETIC_CC_TOOLCHAIN",
+    "USE_HERMETIC_CC_TOOLCHAIN_DEFAULT_VALUE",
+)
+load(
     "//common:common.bzl",
     "get_cpu_value",
     "get_host_environ",
@@ -141,11 +146,12 @@ alias(
 )
 """
 
-def _flag_enabled(repository_ctx, flag_name):
-    return get_host_environ(repository_ctx, flag_name) == "1"
-
 def _use_hermetic_toolchains(repository_ctx):
-    return _flag_enabled(repository_ctx, USE_HERMETIC_CC_TOOLCHAIN)
+    return get_host_environ(
+        repository_ctx,
+        USE_HERMETIC_CC_TOOLCHAIN,
+        USE_HERMETIC_CC_TOOLCHAIN_DEFAULT_VALUE,
+    ) == "1"
 
 def _create_local_nccl_repository(repository_ctx):
     cuda_version = get_cuda_version(repository_ctx).split(".")[:2]
@@ -172,11 +178,19 @@ def _create_local_nccl_repository(repository_ctx):
     )
     repository_ctx.file("nccl_config.h", "#define TF_NCCL_VERSION \"%s\"" % nccl_version)
 
+_NCCL_DUMMY_BUILD_DEFS_CONTENT = """
+load("@rules_cc//cc:defs.bzl", "cc_library")
+
+def cuda_rdc_library(name, **kwargs):
+    cc_library(name = name, **kwargs)
+"""
+
 def _nccl_autoconf_impl(repository_ctx):
     if (not enable_cuda(repository_ctx) or
         get_cpu_value(repository_ctx) != "Linux"):
         # Add a dummy build file to make bazel query happy.
         repository_ctx.file("BUILD", _NCCL_DUMMY_BUILD_CONTENT)
+        repository_ctx.file("build_defs.bzl", _NCCL_DUMMY_BUILD_DEFS_CONTENT)
         if use_cuda_redistributions(repository_ctx):
             nccl_version = _nccl_version
             repository_ctx.file(
@@ -188,8 +202,6 @@ def _nccl_autoconf_impl(repository_ctx):
     else:
         _create_local_nccl_repository(repository_ctx)
 
-USE_HERMETIC_CC_TOOLCHAIN = "USE_HERMETIC_CC_TOOLCHAIN"
-
 _ENVIRONS = [
     TF_NEED_CUDA,
     TF_CUDA_VERSION,
@@ -197,6 +209,7 @@ _ENVIRONS = [
     HERMETIC_CUDA_VERSION,
     "LOCAL_NCCL_PATH",
     USE_CUDA_REDISTRIBUTIONS,
+    USE_HERMETIC_CC_TOOLCHAIN,
     "TF_NEED_ROCM",
 ]
 
