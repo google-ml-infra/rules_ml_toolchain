@@ -13,23 +13,20 @@
 // limitations under the License.
 // ==============================================================================
 
-#ifndef CC_LIBCXX_TESTS_THROWER_H_
-#define CC_LIBCXX_TESTS_THROWER_H_
+#ifndef CC_LIBCXX_TESTS_TEST_DSO_H_
+#define CC_LIBCXX_TESTS_TEST_DSO_H_
 
 #include <cstddef>
 
-__attribute__((visibility("default"))) void throw_runtime_error(
-    const char* message);
+void throw_runtime_error(const char* message);
 
-// Allocates and deallocates completely inside thrower_so (via both direct
+// Allocates and deallocates completely inside test_dso (via both direct
 // global new/delete and libc++ internals) so callers can verify allocator
 // interposition without allocating or freeing in the caller itself.
-__attribute__((visibility("default"))) std::size_t exercise_heap_alloc(
-    const char* prefix);
+std::size_t exercise_heap_alloc(const char* prefix);
 
 // C-callable entry point for dlopen/ctypes coexistence tests (throws and
-// catches std::runtime_error inside thrower_so; returns 0 on success).
-extern "C" __attribute__((visibility("default"))) int
-throw_and_catch_runtime_error();
+// catches std::runtime_error inside test_dso; returns 0 on success).
+extern "C" int throw_and_catch_runtime_error();
 
-#endif  // CC_LIBCXX_TESTS_THROWER_H_
+#endif  // CC_LIBCXX_TESTS_TEST_DSO_H_

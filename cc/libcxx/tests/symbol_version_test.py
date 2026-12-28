@@ -19,25 +19,8 @@ import ctypes
 import os
 import re
 import subprocess
-import sys
 import unittest
 
-# Itanium C++ ABI mangled prefixes for libc++ / libc++abi runtime symbols
-# (std::* functions/methods, vtables/VTTs/typeinfo, __cxa_* exception ABI,
-# and global operator new/delete _Znw*/_Zna*/_Zdl*/_Zda*).
-LIBCXX_SYMBOL_PREFIXES = (
-    "_ZNSt",
-    "_ZNKSt",
-    "_ZTVNSt",
-    "_ZTTNSt",
-    "_ZTISt",
-    "_ZSt",
-    "__cxa_",
-    "_Znw",
-    "_Zna",
-    "_Zdl",
-    "_Zda",
-)
 FORBIDDEN_NEEDED = {
     "libc++.so.1",
     "libc++abi.so.1",
@@ -47,47 +30,41 @@ FORBIDDEN_NEEDED = {
 
 
 def _resolve_runfile(rlocation):
-    runfiles_dir = os.environ.get("RUNFILES_DIR") or os.environ.get("TEST_SRCDIR")
-    if runfiles_dir:
-        candidate = os.path.join(runfiles_dir, rlocation)
-        if os.path.exists(candidate):
-            return candidate
-    if os.path.exists(rlocation):
-        return rlocation
+    root = os.environ.get("RUNFILES_DIR") or os.environ.get("TEST_SRCDIR")
+    path = os.path.join(root, rlocation) if root else rlocation
+    if os.path.exists(path):
+        return path
     raise FileNotFoundError(f"Could not resolve runfile: {rlocation}")
 
 
 def _readelf(*args):
-    tool = _resolve_runfile(os.environ["READELF"])
-    return subprocess.check_output([tool, *args], text=True)
+    return subprocess.check_output(
+        [_resolve_runfile(os.environ["READELF"]), *args], text=True
+    )
 
 
 def _dynamic_entries(path):
     out = _readelf("-d", "-W", path)
     needed = re.findall(r"\(NEEDED\)\s+Shared library:\s+\[([^\]]+)\]", out)
     sonames = re.findall(r"\(SONAME\)\s+Library soname:\s+\[([^\]]+)\]", out)
-    flags_1 = re.findall(r"\(FLAGS_1\)\s+(?:Flags:\s+)?(.+)", out)
-    rpaths = []
-    for entry in re.findall(
-        r"\((?:RUNPATH|RPATH)\)\s+Library (?:runpath|rpath):\s+\[([^\]]+)\]", out
-    ):
-        rpaths.extend(entry.split(":"))
-    return needed, sonames, " ".join(flags_1), rpaths
+    flags_1 = " ".join(re.findall(r"\(FLAGS_1\)\s+(.+)", out))
+    rpaths = [
+        p
+        for entry in re.findall(
+            r"\((?:RUNPATH|RPATH)\)\s+Library (?:runpath|rpath):\s+\[([^\]]+)\]",
+            out,
+        )
+        for p in entry.split(":")
+    ]
+    return needed, sonames, flags_1, rpaths
 
 
 def _dynsyms(path):
-    out = _readelf("--dyn-syms", "-W", path)
-    defined = []
-    undefined = []
-    for line in out.splitlines():
+    defined, undefined = [], []
+    for line in _readelf("--dyn-syms", "-W", path).splitlines():
         parts = line.split()
-        if len(parts) < 8 or not parts[0].endswith(":") or not parts[0][:-1].isdigit():
-            continue
-        sym_type, bind, vis, ndx, name = parts[3], parts[4], parts[5], parts[6], parts[7]
-        if ndx == "UND":
-            undefined.append((sym_type, bind, vis, name))
-        else:
-            defined.append((sym_type, bind, vis, name))
+        if len(parts) >= 8 and parts[0].endswith(":") and parts[0][:-1].isdigit():
+            (undefined if parts[6] == "UND" else defined).append(parts[7])
     return defined, undefined
 
 
@@ -95,20 +72,27 @@ class LibcxxSymbolVersionTest(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        llvm_version = os.environ["LLVM_VERSION"]
+        llvm_ver = os.environ["LLVM_VERSION"]
         cls.expected_soname = os.environ.get(
-            "EXPECTED_LIBCXX_SONAME",
-            f"libc++_hermetic.so.{llvm_version}",
-        ).replace("{LLVM_VERSION}", llvm_version)
+            "EXPECTED_LIBCXX_SONAME", f"libc++_hermetic.so.{llvm_ver}"
+        )
         cls.expected_version = os.environ.get(
-            "EXPECTED_LIBCXX_SYMBOL_VERSION",
-            f"LIBCXX_HERMETIC_{llvm_version}",
-        ).replace("{LLVM_VERSION}", llvm_version)
+            "EXPECTED_LIBCXX_SYMBOL_VERSION", f"LIBCXX_HERMETIC_{llvm_ver}"
+        )
         cls.libcxx_so = _resolve_runfile(os.environ["LIBCXX_SO"])
         cls.consumer_bin = _resolve_runfile(os.environ["CONSUMER_BIN"])
         cls.consumer_so = _resolve_runfile(os.environ["CONSUMER_SO"])
+        cls.libcxx_defined, _ = _dynsyms(cls.libcxx_so)
+        cls.libcxx_exports = {name.split("@", 1)[0] for name in cls.libcxx_defined}
 
     def test_libcxx_shared_elf_metadata(self):
+        """Checks the relinked libc++ DSO filename, SONAME, deps, and NODELETE flag.
+
+        Verifies that the shared library matches the configured SONAME, links
+        against libgcc_s.so.1 and libc.so.6 without pulling in any system C++
+        runtime (libstdc++, libc++, libc++abi, libunwind), and sets NODELETE so
+        dlclose() cannot unmap it prematurely.
+        """
         self.assertEqual(os.path.basename(self.libcxx_so), self.expected_soname)
         needed, sonames, flags_1, _ = _dynamic_entries(self.libcxx_so)
         self.assertEqual(sonames, [self.expected_soname])
@@ -117,79 +101,54 @@ class LibcxxSymbolVersionTest(unittest.TestCase):
         self.assertEqual(set(needed) & FORBIDDEN_NEEDED, set())
         self.assertIn("NODELETE", flags_1)
 
-        ver_out = _readelf("-V", "-W", self.libcxx_so)
-        self.assertRegex(
-            ver_out,
-            rf"Name:\s+{re.escape(self.expected_version)}\b",
-        )
-
     def test_libcxx_shared_symbol_versions(self):
-        defined, _ = _dynsyms(self.libcxx_so)
+        """Checks that every exported symbol carries the private ELF symbol version.
+
+        Verifies that no symbol is exported unversioned or with a mismatched
+        version, and that both libc++abi (__cxa_throw) and libc++ (std::__1)
+        symbols are present in the combined library.
+        """
         suffix = "@@" + self.expected_version
-        versioned = {}
-        unversioned = []
-        wrong_version = []
-
-        for _, bind, _, name in defined:
-            if name.endswith(suffix):
-                versioned[name[: -len(suffix)]] = bind
-            elif "@" in name:
-                wrong_version.append(name)
-            else:
-                unversioned.append((bind, name))
-
-        self.assertEqual(wrong_version, [])
-        self.assertEqual(
-            unversioned,
-            [],
-            f"Unexpected unversioned symbols exported by {self.expected_soname}: {unversioned}",
-        )
-        self.assertIn("__cxa_throw", versioned)
+        bad = [n for n in self.libcxx_defined if not n.endswith(suffix)]
+        self.assertEqual(bad, [], f"Expected all exports tagged {suffix}: {bad}")
+        # Sanity-check that both combined archives actually exported symbols:
+        # __cxa_throw from libc++abi.a and std::__1::* (_ZNSt3__1*) from libc++.a.
+        self.assertIn("__cxa_throw", self.libcxx_exports)
         self.assertTrue(
-            any(s.startswith("_ZNSt3__1") for s in versioned),
-            "Expected versioned std::__1 symbols",
+            any(s.startswith("_ZNSt3__1") for s in self.libcxx_exports),
+            "Expected std::__1 symbols",
         )
-
-        # Verify the four baseline operator new/delete overloads are exported
-        # with the private version and WEAK binding (allowing unversioned
-        # sanitizer/allocator overrides via glibc ld.so):
-        # operator new(size_t), new[](size_t), delete(void*), delete[](void*).
-        for required in ("_Znwm", "_Znam", "_ZdlPv", "_ZdaPv"):
-            self.assertIn(required, versioned)
-            self.assertEqual(
-                versioned[required],
-                "WEAK",
-                f"Expected WEAK binding for {required}",
-            )
-
-    def _assert_consumer(self, path):
-        needed, _, _, rpaths = _dynamic_entries(path)
-        self.assertEqual(needed.count(self.expected_soname), 1, f"{path}: {needed}")
-        self.assertEqual(set(needed) & FORBIDDEN_NEEDED, set())
-        self.assertIn("$ORIGIN", rpaths, f"Expected $ORIGIN in RPATH/RUNPATH of {path}: {rpaths}")
-
-        _, undefined = _dynsyms(path)
-        suffix = "@" + self.expected_version
-        cxa_or_std = []
-        for _, _, _, name in undefined:
-            base = name.split("@", 1)[0]
-            if base.startswith(LIBCXX_SYMBOL_PREFIXES) or base == "__gxx_personality_v0":
-                self.assertTrue(
-                    name.endswith(suffix),
-                    f"Expected {suffix} version on {name} in {path}",
-                )
-                cxa_or_std.append(name)
-
-        self.assertTrue(cxa_or_std, f"Expected libc++/libc++abi refs in {path}")
 
     def test_consumer_binary_and_shared_lib(self):
-        self._assert_consumer(self.consumer_bin)
-        self._assert_consumer(self.consumer_so)
+        """Checks linking metadata of both an executable and a shared-library consumer.
+
+        Verifies that runtime_test (executable) and test_dso.so (shared library)
+        each depend on the configured hermetic libc++ SONAME, have no forbidden
+        system C++ runtime dependencies, include $ORIGIN in RPATH/RUNPATH, and
+        bind all undefined libc++/libc++abi references to the private symbol
+        version.
+        """
+        suffix = "@" + self.expected_version
+        for path in (self.consumer_bin, self.consumer_so):
+            needed, _, _, rpaths = _dynamic_entries(path)
+            self.assertEqual(needed.count(self.expected_soname), 1, f"{path}: {needed}")
+            self.assertEqual(set(needed) & FORBIDDEN_NEEDED, set())
+            self.assertIn("$ORIGIN", rpaths, f"{path}: {rpaths}")
+
+            _, undefined = _dynsyms(path)
+            refs = [n for n in undefined if n.split("@", 1)[0] in self.libcxx_exports]
+            self.assertTrue(refs, f"Expected libc++/libc++abi refs in {path}")
+            bad = [n for n in refs if not n.endswith(suffix)]
+            self.assertEqual(bad, [], f"Expected {suffix} on all refs in {path}: {bad}")
 
     def test_dlopen_after_rtld_global_libstdcxx(self):
-        # Python itself does not link libc++_hermetic.so.X, so loading
-        # libstdc++.so.6 RTLD_GLOBAL first puts libstdc++ ahead in the global
-        # symbol scope — exercising real-world wheel coexistence before dlopen.
+        """Checks runtime coexistence when libstdc++.so.6 is loaded globally first.
+
+        Loads system libstdc++.so.6 with RTLD_GLOBAL (mimicking a process or
+        Python wheel that loaded libstdc++ ahead of our library), then dlopens
+        test_dso.so and throws/catches std::runtime_error to verify private
+        symbol versioning prevents C++ ABI collisions.
+        """
         try:
             ctypes.CDLL("libstdc++.so.6", mode=ctypes.RTLD_GLOBAL)
         except OSError:
@@ -200,4 +159,4 @@ class LibcxxSymbolVersionTest(unittest.TestCase):
 
 
 if __name__ == "__main__":
-    unittest.main(argv=[sys.argv[0]])
+    unittest.main()

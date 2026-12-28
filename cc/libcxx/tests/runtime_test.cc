@@ -19,7 +19,7 @@
 #include <stdexcept>
 #include <string>
 
-#include "cc/libcxx/tests/thrower.h"
+#include "cc/libcxx/tests/test_dso.h"
 
 #if !__has_feature(address_sanitizer) && !__has_feature(thread_sanitizer)
 #define TEST_CUSTOM_NEW_INTERPOSITION 1
@@ -29,12 +29,12 @@
 
 #if TEST_CUSTOM_NEW_INTERPOSITION
 namespace {
-std::atomic<int> g_new_calls{0};
-std::atomic<int> g_delete_calls{0};
+std::atomic<int> g_new_calls = 0;
+std::atomic<int> g_delete_calls = 0;
 }  // namespace
 
 void* operator new(std::size_t size) {
-  g_new_calls.fetch_add(1, std::memory_order_relaxed);
+  ++g_new_calls;
   void* ptr = std::malloc(size == 0 ? 1 : size);
   if (!ptr) {
     throw std::bad_alloc();
@@ -44,7 +44,7 @@ void* operator new(std::size_t size) {
 
 void operator delete(void* ptr) noexcept {
   if (ptr) {
-    g_delete_calls.fetch_add(1, std::memory_order_relaxed);
+    ++g_delete_calls;
     std::free(ptr);
   }
 }
@@ -63,22 +63,26 @@ int main() {
     caught = (std::string(e.what()) == "cross-dso-error");
   }
   if (!caught) {
+    // Failed to catch std::runtime_error thrown across DSO boundary.
     return 1;
   }
 
-  // 2. Global operator new/delete interposition strictly inside thrower_so
+  // 2. Global operator new/delete interposition strictly inside test_dso
   // and libc++_hermetic.so.X (no allocation/free in runtime_test itself).
 #if TEST_CUSTOM_NEW_INTERPOSITION
-  const int before_new = g_new_calls.load(std::memory_order_relaxed);
-  const int before_delete = g_delete_calls.load(std::memory_order_relaxed);
+  const int before_new = g_new_calls;
+  const int before_delete = g_delete_calls;
   const std::size_t len = exercise_heap_alloc("interpose");
   if (len < 256) {
+    // Unexpectedly short result from exercise_heap_alloc (expected >= 256-byte payload).
     return 2;
   }
-  if (g_new_calls.load(std::memory_order_relaxed) <= before_new) {
+  if (g_new_calls <= before_new) {
+    // Custom operator new was not called by test_dso / libc++_hermetic.so.X.
     return 3;
   }
-  if (g_delete_calls.load(std::memory_order_relaxed) <= before_delete) {
+  if (g_delete_calls <= before_delete) {
+    // Custom operator delete was not called by test_dso / libc++_hermetic.so.X.
     return 4;
   }
 #endif

@@ -13,7 +13,7 @@
 // limitations under the License.
 // ==============================================================================
 
-#include "cc/libcxx/tests/thrower.h"
+#include "cc/libcxx/tests/test_dso.h"
 
 #include <sstream>
 #include <stdexcept>
@@ -26,12 +26,18 @@ void throw_runtime_error(const char* message) {
 std::size_t exercise_heap_alloc(const char* prefix) {
   // Call global `new`/`delete` directly so this shared library carries
   // undefined `operator new`/`delete` symbols (verified as privately versioned
-  // by symbol_version_test.py), and also trigger allocations inside libc++.
-  char* marker = new char(':');
-  std::ostringstream oss;
-  oss << prefix << *marker << std::string(256, 'x');
-  const std::size_t len = oss.str().size();
-  delete marker;
+  // by symbol_version_test.py), and also trigger heap allocations inside libc++
+  // (256 bytes exceeds small-string optimization).
+  char* separator = new char(':');
+  const std::string payload(256, 'x');
+
+  std::ostringstream stream;
+  stream << prefix;
+  stream << *separator;
+  stream << payload;
+  const std::size_t len = stream.str().size();
+
+  delete separator;
   return len;
 }
 

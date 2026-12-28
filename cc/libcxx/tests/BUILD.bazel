@@ -26,29 +26,40 @@ _LINUX_DYNAMIC_LIBCXX_COMPAT = select({
 _SYMBOL_VERSION_TEST_ENV = {
     "LIBCXX_SO": "$(rlocationpath //cc/libcxx:libc++_shared)",
     "CONSUMER_BIN": "$(rlocationpath :runtime_test)",
-    "CONSUMER_SO": "$(rlocationpath :thrower_so)",
+    "CONSUMER_SO": "$(rlocationpath :test_dso.so)",
     "READELF": "$(rlocationpath :llvm_readelf)",
 }
 
+# Helper shared library (not a test itself) used by both runtime_test and
+# symbol_version_test to exercise behaviors that require a separate DSO:
+#   1. Cross-DSO C++ exception propagation (test_dso.so throws, runtime_test catches).
+#   2. Cross-DSO global operator new/delete interposition from runtime_test into
+#      test_dso.so and libc++_hermetic.so.X.
+#   3. Shared-library link-action ELF checks (SONAME, $ORIGIN RPATH, symbol versions)
+#      in symbol_version_test.py (separate from executable link actions).
+#   4. dlopen/ctypes coexistence in symbol_version_test.py after loading
+#      libstdc++.so.6 with RTLD_GLOBAL (mimicking Python wheel extension loading).
+# `alwayslink = True` keeps test_dso.o in `test_dso.so`, and `cc_import` lets
+# `runtime_test` link against the `linkshared` cc_binary with its header.
 cc_library(
-    name = "thrower",
-    srcs = ["thrower.cc"],
-    hdrs = ["thrower.h"],
+    name = "test_dso_lib",
+    srcs = ["test_dso.cc"],
+    hdrs = ["test_dso.h"],
     target_compatible_with = _LINUX_DYNAMIC_LIBCXX_COMPAT,
     alwayslink = True,
 )
 
 cc_binary(
-    name = "thrower_so",
+    name = "test_dso.so",
     linkshared = True,
     target_compatible_with = _LINUX_DYNAMIC_LIBCXX_COMPAT,
-    deps = [":thrower"],
+    deps = [":test_dso_lib"],
 )
 
 cc_import(
-    name = "thrower_import",
-    hdrs = ["thrower.h"],
-    shared_library = ":thrower_so",
+    name = "test_dso_import",
+    hdrs = ["test_dso.h"],
+    shared_library = ":test_dso.so",
     target_compatible_with = _LINUX_DYNAMIC_LIBCXX_COMPAT,
 )
 
@@ -59,7 +70,7 @@ cc_test(
     size = "small",
     srcs = ["runtime_test.cc"],
     target_compatible_with = _LINUX_DYNAMIC_LIBCXX_COMPAT,
-    deps = [":thrower_import"],
+    deps = [":test_dso_import"],
 )
 
 alias(
@@ -91,7 +102,7 @@ py_test(
         ":llvm_distro_libs",
         ":llvm_readelf",
         ":runtime_test",
-        ":thrower_so",
+        ":test_dso.so",
         "//cc/libcxx:libc++_shared",
     ],
     env = select({
