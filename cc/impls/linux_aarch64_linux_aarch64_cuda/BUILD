@@ -155,6 +155,7 @@ filegroup(
         "@llvm_linux_aarch64//:clang",
         "@llvm_linux_aarch64//:clang++",
         "@llvm_linux_aarch64//:scan_deps",
+        "@llvm_linux_aarch64//:llvm-offload-binary",
         "@llvm_linux_aarch64//:distro_libs",
     ],
 )

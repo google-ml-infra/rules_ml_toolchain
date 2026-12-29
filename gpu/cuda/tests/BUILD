@@ -21,6 +21,10 @@ load(
     "cuda_default_copts",
     "cuda_library",
 )
+load(
+    "@local_config_nccl//:build_defs.bzl",
+    "cuda_rdc_library",
+)
 
 cc_binary(
     name = "hello_world",
@@ -105,6 +109,32 @@ cuda_cc_test(
     ],
 )
 
+cuda_rdc_library(
+    name = "rdc_cuda",
+    srcs = [
+        "rdc_cuda.cu.cc",
+        "rdc_cuda_device.cu.cc",
+    ],
+    tags = ["cuda-only"],
+)
+
+cuda_cc_test(
+    name = "rdc_cuda_test",
+    srcs = [
+        "rdc_cuda_test.cc",
+    ],
+    tags = [
+        "cuda-only",
+        "gpu",
+    ],
+    deps = [
+        ":rdc_cuda",
+        "@cuda_cudart//:cudart",
+        "@gtest//:gtest_main",
+        "@local_config_cuda//cuda:implicit_cuda_headers_dependency",
+    ],
+)
+
 #############################################
 # Tests Suite
 test_suite(
@@ -112,6 +142,7 @@ test_suite(
     tests = [
         ":absl_cuda_test",
         ":bfloat16_atomic_add_cuda_test",
+        ":rdc_cuda_test",
         ":vector_cuda_test",
     ],
 )

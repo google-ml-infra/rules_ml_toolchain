@@ -1,7 +1,7 @@
 """Repository rule for NCCL."""
 
 load("@bazel_tools//tools/cpp:toolchain_utils.bzl", "find_cpp_toolchain", "use_cpp_toolchain")
-load("@local_config_cuda//cuda:build_defs.bzl", "cuda_default_copts", "cuda_gpu_architectures")
+load("@local_config_cuda//cuda:build_defs.bzl", "cuda_gpu_architectures", "cuda_library")
 load("@rules_cc//cc:defs.bzl", "cc_library")
 
 # CUDA toolkit version as tuple (e.g. '(11, 1)').
@@ -15,7 +15,7 @@ def _rdc_copts():
     # https://github.com/NVIDIA/nccl/blob/f93fe9bfd94884cec2ba711897222e0df5569a53/makefiles/common.mk#L48
     maxrregcount = "-maxrregcount=96"
 
-    return cuda_default_copts() + select({
+    return select({
         "@local_config_cuda//:is_cuda_compiler_nvcc": [
             "-nvcc_options",
             "relocatable-device-code=true",
@@ -75,7 +75,10 @@ def _device_link_impl(ctx):
             use_default_shell_env = True,
         )
         cubins.append(cubin)
-        images.append("--image=profile=%s,file=%s" % (arch, cubin.path))
+        if _cuda_version >= (13, 0):
+            images.append("--image3=kind=elf,sm=%s,file=%s" % (arch.removeprefix("sm_"), cubin.path))
+        else:
+            images.append("--image=profile=%s,file=%s" % (arch, cubin.path))
 
     # Generate fatbin header from all cubins.
     tmp_fatbin = ctx.actions.declare_file("%s.fatbin" % name)
@@ -124,19 +127,19 @@ _device_link = rule(
             default = Label("%{nvlink_label}"),
             allow_single_file = True,
             executable = True,
-            cfg = "host",
+            cfg = "exec",
         ),
         "_fatbinary": attr.label(
             default = Label("%{fatbinary_label}"),
             allow_single_file = True,
             executable = True,
-            cfg = "host",
+            cfg = "exec",
         ),
         "_bin2c": attr.label(
             default = Label("%{bin2c_label}"),
             allow_single_file = True,
             executable = True,
-            cfg = "host",
+            cfg = "exec",
         ),
         "_link_stub": attr.label(
             default = Label("%{link_stub_label}"),
@@ -192,7 +195,7 @@ _prune_relocatable_code = rule(
             default = Label("%{nvprune_label}"),
             allow_single_file = True,
             executable = True,
-            cfg = "host",
+            cfg = "exec",
         ),
     },
 )
@@ -234,7 +237,7 @@ _merge_archive = rule(
             cfg = "exec",
         ),
         "distro_libs":  attr.label(
-            allow_single_file = True,
+            allow_files = True,
             cfg = "exec",
         ),
     },
@@ -325,14 +328,12 @@ def cuda_rdc_library(name, hdrs = None, copts = None, linkstatic = True, defines
 
     # Compile host and device code into library.
     lib = name + "_lib"
-    cc_library(
+    cuda_library(
         name = lib,
         hdrs = hdrs,
         copts = _rdc_copts() + copts,
         linkstatic = linkstatic,
-        defines = defines + [
-            "CLANG_CUDA=1",
-        ],
+        defines = defines,
         **kwargs
     )
 
@@ -346,6 +347,7 @@ def cuda_rdc_library(name, hdrs = None, copts = None, linkstatic = True, defines
         gpu_archs = cuda_gpu_architectures(),
         nvlink_args = select({
             "@rules_ml_toolchain//common:is_linux_x86_64": ["--cpu-arch=X86_64"],
+            "@rules_ml_toolchain//common:is_linux_aarch64": ["--cpu-arch=AARCH64"],
             "@rules_ml_toolchain//common:is_linux_ppc64le": ["--cpu-arch=PPC64LE"],
             "//conditions:default": [],
         }),

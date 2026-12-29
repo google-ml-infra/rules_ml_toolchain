@@ -13,6 +13,8 @@
 # limitations under the License.
 # ==============================================================================
 
+load(":version.bzl", "VERSION")
+
 alias(
     name = "all",
     actual = "@@%{llvm_repo_name}//:all",
@@ -83,6 +85,12 @@ alias(
 alias(
     name = "scan_deps",
     actual = "@@%{llvm_repo_name}//:bin/clang-scan-deps",
+    visibility = ["//visibility:public"],
+)
+
+alias(
+    name = "llvm-offload-binary",
+    actual = "@@%{llvm_repo_name}//:bin/llvm-offload-binary" if int(VERSION) >= 22 else "@@%{llvm_repo_name}//:bin/clang-offload-packager",
     visibility = ["//visibility:public"],
 )
 
