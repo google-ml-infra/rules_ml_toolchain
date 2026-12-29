@@ -192,6 +192,27 @@ cc_feature(
     ],
 )
 
+# Keep symbols of statically linked C++ runtime archives out of the dynamic
+# symbol table of every linked binary and shared object.
+#
+# libstdc++fs.a: GCC 8 sysroots ship std::filesystem only as a static archive,
+# which the toolchain always links (see the sysroot's :std_libs). Without this
+# flag, its definitions (e.g. std::filesystem::path::_M_split_cmpts) are
+# re-exported with default visibility, and prebuilt libraries compiled against
+# a newer libstdc++.so.6 (hipblaslt, rocblas, ...) bind to the GCC 8 copies,
+# whose std::filesystem::path layout differs, and crash. Hiding them keeps every
+# DSO bound to the implementation it was compiled against.
+#
+# The flag is a no-op when the archive is not part of the link (newer sysroots,
+# libc++). Disable per target with features = ["-exclude_libstdcxx_fs"].
+cc_feature(
+    name = "exclude_libstdcxx_fs",
+    enabled = True,
+    linker_flags = [
+        "-Wl,--exclude-libs,libstdc++fs.a",
+    ],
+)
+
 cc_feature(
     name = "supports_start_end_lib_feature",
     enabled = True,
