@@ -310,7 +310,7 @@ FEATURES_ESSENTIAL = [
     ],
     "//conditions:default": [],
 }) + select({
-    "//common:is_dynamic_libcxx": [
+    "//common:has_dynamic_cc_runtimes": [
         "//cc/features:no_solib_rpaths",
         "//cc/features:runtime_library_search_directories",
     ],

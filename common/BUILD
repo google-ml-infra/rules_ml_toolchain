@@ -13,6 +13,7 @@
 # limitations under the License.
 # ==============================================================================
 
+load("@bazel_skylib//lib:selects.bzl", "selects")
 load("@bazel_skylib//rules:common_settings.bzl", "bool_flag", "string_flag")
 load("//gpu/cuda:enable_cuda_flag.bzl", "enable_cuda_flag")
 
@@ -209,6 +210,43 @@ config_setting(
     flag_values = {
         ":dynamic_sanitizer_runtime": "True",
     },
+)
+
+config_setting(
+    name = "is_dynamic_asan",
+    flag_values = {
+        ":dynamic_sanitizer_runtime": "True",
+    },
+    values = {
+        "features": "asan",
+    },
+)
+
+config_setting(
+    name = "is_dynamic_tsan",
+    flag_values = {
+        ":dynamic_sanitizer_runtime": "True",
+    },
+    values = {
+        "features": "tsan",
+    },
+)
+
+selects.config_setting_group(
+    name = "has_dynamic_cc_runtimes",
+    match_any = [
+        ":is_dynamic_libcxx",
+        ":is_dynamic_asan",
+        ":is_dynamic_tsan",
+    ],
+)
+
+selects.config_setting_group(
+    name = "is_hermetic_cc_or_rocm",
+    match_any = [
+        ":is_hermetic_cc_enabled",
+        ":is_rocm_enabled",
+    ],
 )
 
 #######################################################

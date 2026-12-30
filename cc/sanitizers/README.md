@@ -11,10 +11,16 @@ common:asan --features=asan
 ```
 
 ```
-# Enable ASan and link dynamically
+# Enable ASan and link dynamically (requires rules_cc >= 0.2.21 and the registered
+# @rules_ml_toolchain//cc:linux_x86_64_linux_x86_64_runtimes toolchain)
 common:asan_dynamic --config=asan
 common:asan_dynamic --@rules_ml_toolchain//common:dynamic_sanitizer_runtime=true
 ```
+
+With `rules_cc >= 0.2.21` and `@rules_ml_toolchain//cc:linux_x86_64_linux_x86_64_runtimes`
+registered (`@bazel_tools//tools/cpp:cc_runtimes_toolchain_type`), C++ targets
+automatically stage `libclang_rt.asan.so` / `libclang_rt.tsan.so` into `*.runfiles`
+and emit `_solib_*` RPATH entries without needing `--run_under=//cc/sanitizers:sanitizer_wrapper`.
 
 ### Tests for verifying AddressSanitizer (ASan) functionality
 ```

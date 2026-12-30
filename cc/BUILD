@@ -257,7 +257,7 @@ toolchain(
 )
 
 #=====================================================================
-# C++ runtimes toolchains (dynamic hermetic libc++)
+# C++ runtimes toolchains (dynamic hermetic libc++ and dynamic sanitizers)
 #=====================================================================
 
 toolchain(
@@ -271,8 +271,8 @@ toolchain(
         "@platforms//os:linux",
     ],
     target_settings = [
-        "//common:is_dynamic_libcxx",
-        "//common:is_hermetic_cc_enabled",
+        "//common:has_dynamic_cc_runtimes",
+        "//common:is_hermetic_cc_or_rocm",
         "//common:is_sycl_disabled",
     ],
     toolchain = "//cc/runtime:linux_x86_64_linux_x86_64_runtimes_toolchain",

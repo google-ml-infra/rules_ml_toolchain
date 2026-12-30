@@ -26,6 +26,9 @@ CcRuntimesInfo = provider(
     },
 )
 
+def _is_shared_library(file):
+    return file.basename.endswith(".so") or ".so." in file.basename
+
 def _runtime_libs_impl(ctx):
     cc_toolchain = find_cpp_toolchain(ctx)
     feature_configuration = cc_common.configure_features(
@@ -39,7 +42,8 @@ def _runtime_libs_impl(ctx):
     # rules_cc links each shared library, emits its _solib_* RPATH, and stages
     # it into *.runfiles even when linkstatic = True or --dynamic_mode=off.
     # Place symlinks directly at _solib_<cpu>/<soname> rather than a mangled
-    # subdirectory to keep RPATHs clean.
+    # subdirectory to keep RPATHs clean. Filter to shared objects because
+    # targets like rt_asan/rt_tsan also bundle static archives (.a, .a.syms).
     libraries_to_link = [
         cc_common.create_library_to_link(
             actions = ctx.actions,
@@ -49,6 +53,7 @@ def _runtime_libs_impl(ctx):
             dynamic_library_symlink_path = so_file.basename,
         )
         for so_file in ctx.files.shared_libraries
+        if _is_shared_library(so_file)
     ]
     linker_input = cc_common.create_linker_input(
         owner = ctx.label,
@@ -68,7 +73,7 @@ runtime_libs = rule(
         "shared_libraries": attr.label_list(
             mandatory = True,
             allow_files = True,
-            doc = "Shared library targets (e.g. hermetic_libcxx_so) to wrap as dynamic runtime libraries.",
+            doc = "Targets providing shared runtime libraries (e.g. hermetic_libcxx_so, rt_asan, rt_tsan).",
         ),
     },
     toolchains = use_cpp_toolchain(),
@@ -84,27 +89,37 @@ def _cc_runtime_toolchain_impl(ctx):
     # Keep build-time host tools (e.g. protoc) statically linked and
     # self-contained by returning empty runtimes in tool configurations, while
     # still exposing shared_lib for libcxx_shared_runtime.
-    runtimes = [] if ctx.configuration.is_tool_configuration() else [ctx.attr.runtime]
+    # Order extra runtimes (e.g. sanitizers) before libcxx_runtime so sanitizer
+    # interceptors appear earlier in linker inputs.
+    all_runtimes = list(ctx.attr.runtimes)
+    if ctx.attr.libcxx_runtime:
+        all_runtimes.append(ctx.attr.libcxx_runtime)
+    runtimes = [] if ctx.configuration.is_tool_configuration() else all_runtimes
+    shared_lib = ctx.attr.libcxx_runtime[DefaultInfo].files if ctx.attr.libcxx_runtime else depset()
     return [
         platform_common.ToolchainInfo(
             cc_runtimes_info = CcRuntimesInfo(
                 runtimes = runtimes,
                 copts = [],
             ),
-            shared_lib = ctx.attr.runtime[DefaultInfo].files,
+            shared_lib = shared_lib,
         ),
     ]
 
 cc_runtime_toolchain = rule(
     implementation = _cc_runtime_toolchain_impl,
     attrs = {
-        "runtime": attr.label(
-            mandatory = True,
+        "libcxx_runtime": attr.label(
             providers = [CcInfo],
-            doc = "CcInfo-providing runtime library target to link into C++ targets.",
+            doc = "Optional CcInfo-providing shared libc++ runtime library target.",
+        ),
+        "runtimes": attr.label_list(
+            providers = [CcInfo],
+            doc = "Additional CcInfo-providing runtime library targets (e.g. dynamic sanitizers) to link into C++ targets.",
         ),
     },
     doc = """Provides a @bazel_tools//tools/cpp:cc_runtimes_toolchain_type toolchain
-supplying runtime libraries (such as libc++_hermetic.so.X) to C++ rules.
+supplying runtime libraries (such as libc++_hermetic.so.X and dynamic sanitizer
+runtimes) to C++ rules.
 """,
 )

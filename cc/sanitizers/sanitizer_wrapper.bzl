@@ -34,23 +34,17 @@ def sanitizer_wrapper(
 
     Args:
         name: Name of the sh_binary wrapper target
-        llvm_symbolizer: Label to llvm-symbolizer binary. The sanitizer
-            runtime shared library (e.g. libclang_rt.asan.so) needed by
-            dynamic sanitizer builds is derived automatically from the same
-            package as this label, via its ":rt_asan"/":rt_tsan" sibling
-            targets -- every toolchain distro repo in this project exposes
-            those cc_toolchain_import targets next to its llvm-symbolizer
-            binary, already correctly populated for that version.
+        llvm_symbolizer: Label to llvm-symbolizer binary.
         asan_options: ASAN_OPTIONS string
         tsan_options: TSAN_OPTIONS string
         asan_ignore_list: Optional ASAN ignore list file
         lsan_ignore_list: Optional LSAN ignore list file
         tsan_ignore_list: Optional TSAN ignore list file
         run_under: Optional script to run under (e.g., parallel_gpu_execute)
-        extra_sanitizer_rt: Optional sanitizer runtime targets to prefer over
-            the automatically derived default (e.g. a vendor-specific
-            prebuilt library that needs a matching, differently-versioned
-            runtime). Checked in list order, ahead of the default.
+        extra_sanitizer_rt: Optional vendor-specific sanitizer runtime targets
+            to expose via LD_LIBRARY_PATH ahead of the default RPATH (standard
+            toolchain dynamic sanitizer runtimes are staged automatically via
+            @bazel_tools//tools/cpp:cc_runtimes_toolchain_type).
         data: Additional data dependencies unrelated to the sanitizer
             runtime (e.g. a `rocminfo` binary needed by run_under).
         additional_data: Deprecated alias for `data`, kept for backward
@@ -59,17 +53,7 @@ def sanitizer_wrapper(
         visibility: Visibility of the target
     """
 
-    # Every toolchain distro repo in this project exposes ":rt_asan"/":rt_tsan"
-    # cc_toolchain_import targets (the same ones the "asan"/"tsan" toolchain
-    # features link against) in the same package as its llvm-symbolizer
-    # binary, already correctly populated with that version's dynamic
-    # sanitizer runtimes -- derive them automatically instead of asking every
-    # caller to wire up a runtime location by hand.
-    symbolizer_label = Label(llvm_symbolizer)
-    sanitizer_rt = list(extra_sanitizer_rt) + [
-        symbolizer_label.same_package_label("rt_asan"),
-        symbolizer_label.same_package_label("rt_tsan"),
-    ]
+    sanitizer_rt = list(extra_sanitizer_rt)
 
     # Generate wrapper script (always tag as manual so wildcard builds like
     # //build_tools/... do not build the internal helper and pull Linux LLVM
@@ -143,13 +127,9 @@ def _sanitizer_wrapper_script_impl(ctx):
     if ctx.attr.tsan_ignore_list:
         tsan_opts.append('suppressions="${wrapper_runfiles}/' + get_runfiles_path(ctx.file.tsan_ignore_list) + '"')
 
-    # Dynamic sanitizer builds need libclang_rt.{asan,tsan,...}.so on the
-    # loader path. Resolve it here (analysis time) rather than searching
-    # runfiles at run time, so the result is deterministic: the first
-    # sanitizer_rt target (in BUILD-declared order) that carries a matching
-    # runtime wins. This lets callers put a vendor-specific sanitizer runtime
-    # (e.g. one matching an ASan-instrumented SDK build) ahead of the
-    # automatically derived toolchain default.
+    # Optional override for vendor-specific sanitizer runtimes passed via
+    # extra_sanitizer_rt. Standard toolchain dynamic sanitizer runtimes are
+    # linked and staged automatically by cc_runtimes_toolchain_type.
     sanitizer_lib_dir = ""
     for f in ctx.files.sanitizer_rt:
         if f.basename.startswith("libclang_rt.") and f.basename.endswith(".so") and "-" not in f.basename:

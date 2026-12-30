@@ -13,15 +13,42 @@
 # limitations under the License.
 # ==============================================================================
 
+load("@bazel_skylib//lib:selects.bzl", "selects")
 load(":defs.bzl", "cc_runtime_toolchain", "runtime_libs")
 
 package(default_visibility = ["//visibility:public"])
+
+selects.config_setting_group(
+    name = "is_hermetic_dynamic_libcxx",
+    match_all = [
+        "//common:is_dynamic_libcxx",
+        "//common:is_hermetic_cc_enabled",
+    ],
+)
 
 # CcInfo-providing runtime wrappers (do not depend on cc_runtimes_toolchain_type)
 # consumed by *_runtimes_toolchain targets below.
 runtime_libs(
     name = "linux_x86_64_linux_x86_64_runtime_libs",
     shared_libraries = ["//cc/libcxx:linux_x86_64_linux_x86_64"],
+    tags = ["manual"],
+)
+
+runtime_libs(
+    name = "linux_x86_64_linux_x86_64_asan_runtime_libs",
+    shared_libraries = select({
+        "//common:is_hermetic_cc_enabled": ["@llvm_linux_x86_64//:rt_asan"],
+        "//conditions:default": ["@local_llvm_linux_x86_64//:rt_asan"],
+    }),
+    tags = ["manual"],
+)
+
+runtime_libs(
+    name = "linux_x86_64_linux_x86_64_tsan_runtime_libs",
+    shared_libraries = select({
+        "//common:is_hermetic_cc_enabled": ["@llvm_linux_x86_64//:rt_tsan"],
+        "//conditions:default": ["@local_llvm_linux_x86_64//:rt_tsan"],
+    }),
     tags = ["manual"],
 )
 
@@ -40,18 +67,28 @@ runtime_libs(
 # cc_runtime_toolchain implementations for @bazel_tools//tools/cpp:cc_runtimes_toolchain_type.
 cc_runtime_toolchain(
     name = "linux_x86_64_linux_x86_64_runtimes_toolchain",
-    runtime = ":linux_x86_64_linux_x86_64_runtime_libs",
+    libcxx_runtime = select({
+        ":is_hermetic_dynamic_libcxx": ":linux_x86_64_linux_x86_64_runtime_libs",
+        "//conditions:default": None,
+    }),
+    runtimes = select({
+        "//common:is_dynamic_asan": [":linux_x86_64_linux_x86_64_asan_runtime_libs"],
+        "//conditions:default": [],
+    }) + select({
+        "//common:is_dynamic_tsan": [":linux_x86_64_linux_x86_64_tsan_runtime_libs"],
+        "//conditions:default": [],
+    }),
     tags = ["manual"],
 )
 
 cc_runtime_toolchain(
     name = "linux_x86_64_linux_aarch64_runtimes_toolchain",
-    runtime = ":linux_x86_64_linux_aarch64_runtime_libs",
+    libcxx_runtime = ":linux_x86_64_linux_aarch64_runtime_libs",
     tags = ["manual"],
 )
 
 cc_runtime_toolchain(
     name = "linux_aarch64_linux_aarch64_runtimes_toolchain",
-    runtime = ":linux_aarch64_linux_aarch64_runtime_libs",
+    libcxx_runtime = ":linux_aarch64_linux_aarch64_runtime_libs",
     tags = ["manual"],
 )
