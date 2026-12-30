@@ -75,6 +75,12 @@ alias(
 )
 
 alias(
+    name = "llvm-readelf",
+    actual = "@@%{llvm_repo_name}//:bin/llvm-readelf",
+    visibility = ["//visibility:public"],
+)
+
+alias(
     name = "strip",
     actual = "@@%{llvm_repo_name}//:strip",
     visibility = ["//visibility:public"],

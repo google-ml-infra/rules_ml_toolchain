@@ -287,7 +287,7 @@ cc_proto_library(
 )
 
 cc_binary(
-    name = "protoclient",
+    name = "protoclient.so",
     srcs = ["protoclient.cc"],
     linkshared = True,
     linkstatic = True,
@@ -299,18 +299,19 @@ cc_binary(
 )
 
 genrule(
-    name = "protoclient_so",
-    srcs = [":protoclient"],
-    outs = ["protoclient.so"],
-    cmd = "cp $(location :protoclient) $@",
+    name = "protoclient_pyd",
+    srcs = [":protoclient.so"],
+    outs = ["protoclient.pyd"],
+    cmd = "cp $(location :protoclient.so) $@",
+    cmd_bat = "copy /Y \"$(location :protoclient.so)\" \"$@\" >NUL",
 )
 
-genrule(
-    name = "protoclient_pyd",
-    srcs = [":protoclient"],
-    outs = ["protoclient.pyd"],
-    cmd = "cp $(location :protoclient) $@",
-    cmd_bat = "copy /Y \"$(location :protoclient)\" \"$@\" >NUL",
+alias(
+    name = "protoclient",
+    actual = select({
+        "@platforms//os:windows": ":protoclient.pyd",
+        "//conditions:default": ":protoclient.so",
+    }),
 )
 
 py_binary(

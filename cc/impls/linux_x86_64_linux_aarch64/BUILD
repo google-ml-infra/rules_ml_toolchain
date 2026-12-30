@@ -61,6 +61,7 @@ alias(
 alias(
     name = "std_libs",
     actual = select({
+        "//common:is_dynamic_libcxx": "//cc/libcxx:linux_x86_64_linux_aarch64",
         "//common:is_stdlib_libcxx": "@llvm_linux_aarch64//:std_libs",
         "//conditions:default": "@sysroot_linux_aarch64//:std_libs",
     }),
@@ -211,6 +212,12 @@ FEATURES_ESSENTIAL = [
 ] + select({
     "//common:is_stdlib_libcxx": [
         "//cc/features:libc++",
+    ],
+    "//conditions:default": [],
+}) + select({
+    "//common:is_dynamic_libcxx": [
+        "//cc/features:no_solib_rpaths",
+        "//cc/features:runtime_library_search_directories",
     ],
     "//conditions:default": [],
 })
