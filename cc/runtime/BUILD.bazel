@@ -1,0 +1,94 @@
+# Copyright 2026 Google LLC
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     https://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+# ==============================================================================
+
+load("@bazel_skylib//lib:selects.bzl", "selects")
+load(":defs.bzl", "cc_runtime_toolchain", "runtime_libs")
+
+package(default_visibility = ["//visibility:public"])
+
+selects.config_setting_group(
+    name = "is_hermetic_dynamic_libcxx",
+    match_all = [
+        "//common:is_dynamic_libcxx",
+        "//common:is_hermetic_cc_enabled",
+    ],
+)
+
+# CcInfo-providing runtime wrappers (do not depend on cc_runtimes_toolchain_type)
+# consumed by *_runtimes_toolchain targets below.
+runtime_libs(
+    name = "linux_x86_64_linux_x86_64_runtime_libs",
+    shared_libraries = ["//cc/libcxx:linux_x86_64_linux_x86_64"],
+    tags = ["manual"],
+)
+
+runtime_libs(
+    name = "linux_x86_64_linux_x86_64_asan_runtime_libs",
+    shared_libraries = select({
+        "//common:is_hermetic_cc_enabled": ["@llvm_linux_x86_64//:rt_asan"],
+        "//conditions:default": ["@local_llvm_linux_x86_64//:rt_asan"],
+    }),
+    tags = ["manual"],
+)
+
+runtime_libs(
+    name = "linux_x86_64_linux_x86_64_tsan_runtime_libs",
+    shared_libraries = select({
+        "//common:is_hermetic_cc_enabled": ["@llvm_linux_x86_64//:rt_tsan"],
+        "//conditions:default": ["@local_llvm_linux_x86_64//:rt_tsan"],
+    }),
+    tags = ["manual"],
+)
+
+runtime_libs(
+    name = "linux_x86_64_linux_aarch64_runtime_libs",
+    shared_libraries = ["//cc/libcxx:linux_x86_64_linux_aarch64"],
+    tags = ["manual"],
+)
+
+runtime_libs(
+    name = "linux_aarch64_linux_aarch64_runtime_libs",
+    shared_libraries = ["//cc/libcxx:linux_aarch64_linux_aarch64"],
+    tags = ["manual"],
+)
+
+# cc_runtime_toolchain implementations for @bazel_tools//tools/cpp:cc_runtimes_toolchain_type.
+cc_runtime_toolchain(
+    name = "linux_x86_64_linux_x86_64_runtimes_toolchain",
+    libcxx_runtime = select({
+        ":is_hermetic_dynamic_libcxx": ":linux_x86_64_linux_x86_64_runtime_libs",
+        "//conditions:default": None,
+    }),
+    runtimes = select({
+        "//common:is_dynamic_asan": [":linux_x86_64_linux_x86_64_asan_runtime_libs"],
+        "//conditions:default": [],
+    }) + select({
+        "//common:is_dynamic_tsan": [":linux_x86_64_linux_x86_64_tsan_runtime_libs"],
+        "//conditions:default": [],
+    }),
+    tags = ["manual"],
+)
+
+cc_runtime_toolchain(
+    name = "linux_x86_64_linux_aarch64_runtimes_toolchain",
+    libcxx_runtime = ":linux_x86_64_linux_aarch64_runtime_libs",
+    tags = ["manual"],
+)
+
+cc_runtime_toolchain(
+    name = "linux_aarch64_linux_aarch64_runtimes_toolchain",
+    libcxx_runtime = ":linux_aarch64_linux_aarch64_runtime_libs",
+    tags = ["manual"],
+)

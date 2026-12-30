@@ -55,9 +55,9 @@ common:asan --copt=-fno-omit-frame-pointer
 common:asan --action_env=ASAN_OPTIONS=detect_leaks=0
 common:asan --host_action_env=ASAN_OPTIONS=detect_leaks=0
 common:asan --@rules_ml_toolchain//common:asan_options=detect_leaks=0
-common:asan --run_under=//cc/sanitizers:sanitizer_wrapper
+test:asan --test_env=ASAN_OPTIONS=detect_leaks=0
 
-common:asan_shared --config=asan
+common:asan_shared --config=asan_dynamic
 common:asan_shared --copt=-shared-libasan
 common:asan_shared --linkopt=-shared-libasan
 
@@ -68,10 +68,9 @@ common:asan_shared_py3.13 --repo_env=HERMETIC_PYTHON_URL="https://storage.google
 common:asan_shared_py3.13 --repo_env=HERMETIC_PYTHON_SHA256=cc7354abad5ab5b87aae3c870e510860c9ffefcd3d8f6c3e02129aaf9d30a5bb
 common:asan_shared_py3.13 --repo_env=HERMETIC_PYTHON_PREFIX="cpython-3.13.x-asan-shared-linux-x86_64-llvm-18.1.8/"
 
-# Same intent as asan_shared (force a dynamically-linked ASan runtime) but
-# via the cc toolchain's own "asan" feature rather than raw --copt/--linkopt,
-# so it also exercises the sanitizer_wrapper's automatic runtime-library
-# discovery (see cc/sanitizers/sanitizer_wrapper.bzl).
+# Dynamically-linked ASan runtime via the cc toolchain's "asan" feature and
+# @bazel_tools//tools/cpp:cc_runtimes_toolchain_type, which stages
+# libclang_rt.asan.so into runfiles and emits _solib_* RPATHs automatically.
 common:asan_dynamic --config=asan
 common:asan_dynamic --@rules_ml_toolchain//common:dynamic_sanitizer_runtime=true
 
@@ -79,10 +78,9 @@ common:asan_dynamic --@rules_ml_toolchain//common:dynamic_sanitizer_runtime=true
 common:tsan --features=tsan
 common:tsan --strip=never
 common:tsan --copt=-g
-common:tsan --run_under=//cc/sanitizers:sanitizer_wrapper
 
 # TSan with shared library config
-common:tsan_shared --config=tsan
+common:tsan_shared --config=tsan_dynamic
 common:tsan_shared --copt=-shared-libsan
 common:tsan_shared --linkopt=-shared-libsan
 
@@ -94,17 +92,21 @@ common:tsan_shared_py3.14 --repo_env=HERMETIC_PYTHON_URL="https://storage.google
 common:tsan_shared_py3.14 --repo_env=HERMETIC_PYTHON_SHA256=19160bafba950761dea5a3e3f831212cf6aa0d5dc8a0fb13c1caf69c009e853e
 common:tsan_shared_py3.14 --repo_env=HERMETIC_PYTHON_PREFIX="cpython-3.14.x-tsan-shared-linux-x86_64-llvm-18.1.8/"
 
-# Same intent as tsan_shared (force a dynamically-linked TSan runtime) but
-# via the cc toolchain's own "tsan" feature rather than raw --copt/--linkopt,
-# so it also exercises the sanitizer_wrapper's automatic runtime-library
-# discovery (see cc/sanitizers/sanitizer_wrapper.bzl).
+# Dynamically-linked TSan runtime via the cc toolchain's "tsan" feature and
+# @bazel_tools//tools/cpp:cc_runtimes_toolchain_type, which stages
+# libclang_rt.tsan.so into runfiles and emits _solib_* RPATHs automatically.
 common:tsan_dynamic --config=tsan
 common:tsan_dynamic --@rules_ml_toolchain//common:dynamic_sanitizer_runtime=true
 
+# Dynamic libc++ linking against the private-versioned libc++_hermetic.so.X runtime.
+# Uses @bazel_tools//tools/cpp:cc_runtimes_toolchain_type so C++ targets stage
+# libc++_hermetic.so.X into runfiles and emit _solib_* RPATHs automatically.
+build:libcxx_dynamic --@rules_ml_toolchain//common:stdlib=libc++
+build:libcxx_dynamic --@rules_ml_toolchain//common:static_libcxx=false
+
 # We need successfully finished tests to check that TSan works. Only for this purpose we add TSan options 'halt_on_error=1:exitcode=66'
-# Note: The symbolizer path is now automatically set by the sanitizer_wrapper
 common:tsan_test --config=tsan
-# The wrapper already configures halt_on_error=1:exitcode=66 and the symbolizer path
+test:tsan_test --test_env=TSAN_OPTIONS=halt_on_error=1:exitcode=66
 
 # Non-hermetic ASan configuration
 common:asan_clang_local --copt=-fsanitize=address
@@ -291,13 +293,12 @@ common:rocm_asan --features=asan
 common:rocm_asan --host_features=-asan
 common:rocm_asan --strip=never
 common:rocm_asan --copt=-fno-omit-frame-pointer
-common:rocm_asan --run_under=//cc/sanitizers:sanitizer_wrapper
+test:rocm_asan --test_env=ASAN_OPTIONS=detect_leaks=0
 
 # ROCm with TSan (ThreadSanitizer)
 common:rocm_tsan --config=rocm
 common:rocm_tsan --features=tsan
 common:rocm_tsan --strip=never
 common:rocm_tsan --copt=-g
-common:rocm_tsan --run_under=//cc/sanitizers:sanitizer_wrapper
 
 try-import %workspace%/.bazelrc.local

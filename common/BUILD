@@ -13,6 +13,7 @@
 # limitations under the License.
 # ==============================================================================
 
+load("@bazel_skylib//lib:selects.bzl", "selects")
 load("@bazel_skylib//rules:common_settings.bzl", "bool_flag", "string_flag")
 load("//gpu/cuda:enable_cuda_flag.bzl", "enable_cuda_flag")
 
@@ -170,6 +171,32 @@ config_setting(
     },
 )
 
+config_setting(
+    name = "is_dynamic_libcxx",
+    flag_values = {
+        ":stdlib": "libc++",
+        ":static_libcxx": "False",
+    },
+)
+
+# ELF DT_SONAME and output filename of the relinked hermetic libc++ shared
+# library when linking dynamically against libc++ (stdlib=libc++ and
+# static_libcxx=false). Supports the {LLVM_VERSION} placeholder, which is
+# expanded to the active LLVM major version.
+string_flag(
+    name = "libcxx_soname",
+    build_setting_default = "libc++_hermetic.so.{LLVM_VERSION}",
+)
+
+# Private ELF symbol version assigned to symbols in the relinked hermetic libc++
+# shared library when linking dynamically against libc++ (stdlib=libc++ and
+# static_libcxx=false). Supports the {LLVM_VERSION} placeholder, which is
+# expanded to the active LLVM major version.
+string_flag(
+    name = "libcxx_symbol_version",
+    build_setting_default = "LIBCXX_HERMETIC_{LLVM_VERSION}",
+)
+
 # Controls whether the ASan/TSan sanitizer runtime is linked dynamically
 # (clang's `-shared-libsan`) instead of the default static link. Enable with
 # '--@rules_ml_toolchain//common:dynamic_sanitizer_runtime'.
@@ -183,6 +210,43 @@ config_setting(
     flag_values = {
         ":dynamic_sanitizer_runtime": "True",
     },
+)
+
+config_setting(
+    name = "is_dynamic_asan",
+    flag_values = {
+        ":dynamic_sanitizer_runtime": "True",
+    },
+    values = {
+        "features": "asan",
+    },
+)
+
+config_setting(
+    name = "is_dynamic_tsan",
+    flag_values = {
+        ":dynamic_sanitizer_runtime": "True",
+    },
+    values = {
+        "features": "tsan",
+    },
+)
+
+selects.config_setting_group(
+    name = "has_dynamic_cc_runtimes",
+    match_any = [
+        ":is_dynamic_libcxx",
+        ":is_dynamic_asan",
+        ":is_dynamic_tsan",
+    ],
+)
+
+selects.config_setting_group(
+    name = "is_hermetic_cc_or_rocm",
+    match_any = [
+        ":is_hermetic_cc_enabled",
+        ":is_rocm_enabled",
+    ],
 )
 
 #######################################################
