@@ -53,55 +53,58 @@ REDIST_DICT = {
     },
     "level_zero": {
         "ubuntu_24.10_2025.1": [
-            "https://d3q76yfpnzmnjx.cloudfront.net/level-zero-1.21.10.tar.gz",
-            "e0ff1c6cb9b551019579a2dd35c3a611240c1b60918c75345faf9514142b9c34",
-            "level-zero-1.21.10",
+            "https://d3q76yfpnzmnjx.cloudfront.net/level-zero-1.36.0.tar.gz",
+            "4f53722ff0d674613bba10f72ac16cce647582e09eede9d3b16bfb49acec9d94",
+            "level-zero-1.36.0",
         ],
         "ubuntu_24.10_2026.0": [
-            "https://d3q76yfpnzmnjx.cloudfront.net/level-zero-1.21.10.tar.gz",
-            "e0ff1c6cb9b551019579a2dd35c3a611240c1b60918c75345faf9514142b9c34",
-            "level-zero-1.21.10",
+            "https://d3q76yfpnzmnjx.cloudfront.net/level-zero-1.36.0.tar.gz",
+            "4f53722ff0d674613bba10f72ac16cce647582e09eede9d3b16bfb49acec9d94",
+            "level-zero-1.36.0",
         ],
         "ubuntu_24.04_2026.0": [
-            "https://d3q76yfpnzmnjx.cloudfront.net/level-zero-1.28.6.tar.gz",
-            "61658892532486018206f74c8839152dfba27b863e5f4edfcba6d8478ac71ad3",
-            "level-zero-1.28.6",
+            "https://d3q76yfpnzmnjx.cloudfront.net/level-zero-1.36.0.tar.gz",
+            "4f53722ff0d674613bba10f72ac16cce647582e09eede9d3b16bfb49acec9d94",
+            "level-zero-1.36.0",
         ],
         "ubuntu_24.04_2026.1": [
-            "https://d3q76yfpnzmnjx.cloudfront.net/level-zero-1.28.6.tar.gz",
-            "61658892532486018206f74c8839152dfba27b863e5f4edfcba6d8478ac71ad3",
-            "level-zero-1.28.6",
+            "https://d3q76yfpnzmnjx.cloudfront.net/level-zero-1.36.0.tar.gz",
+            "4f53722ff0d674613bba10f72ac16cce647582e09eede9d3b16bfb49acec9d94",
+            "level-zero-1.36.0",
         ],
         "ubuntu_24.04_2026.2": [
-            "https://d3q76yfpnzmnjx.cloudfront.net/level-zero-1.28.6.tar.gz",
-            "61658892532486018206f74c8839152dfba27b863e5f4edfcba6d8478ac71ad3",
-            "level-zero-1.28.6",
+            "https://d3q76yfpnzmnjx.cloudfront.net/level-zero-1.36.0.tar.gz",
+            "4f53722ff0d674613bba10f72ac16cce647582e09eede9d3b16bfb49acec9d94",
+            "level-zero-1.36.0",
         ],
     },
     "zero_loader": {
+        # Level Zero loader 1.36 (libze1_1.36.0+u22.04 from the oneapi-src/level-zero v1.36.0
+        # release), to match the compute runtime of OMIX 0.6.0 (26.48). The u22.04 build needs
+        # only glibc 2.34, so it also runs on Ubuntu 22.04; the u24.04 build needs glibc 2.38.
         "ubuntu_24.10_2025.1": [
-            "https://d3q76yfpnzmnjx.cloudfront.net/ze_loader_libs.tar.gz",
-            "71cbfd8ac59e1231f013e827ea8efe6cf5da36fad771da2e75e202423bd6b82e",
+            "https://d3q76yfpnzmnjx.cloudfront.net/ze_loader_libs_1.36_u22.04.tar.gz",
+            "0db6309dec536996fba69e868c2155426179aedabcaccaeab10c1bd89e4c91bf",
             "",
         ],
         "ubuntu_24.10_2026.0": [
-            "https://d3q76yfpnzmnjx.cloudfront.net/ze_loader_libs.tar.gz",
-            "71cbfd8ac59e1231f013e827ea8efe6cf5da36fad771da2e75e202423bd6b82e",
+            "https://d3q76yfpnzmnjx.cloudfront.net/ze_loader_libs_1.36_u22.04.tar.gz",
+            "0db6309dec536996fba69e868c2155426179aedabcaccaeab10c1bd89e4c91bf",
             "",
         ],
         "ubuntu_24.04_2026.0": [
-            "https://d3q76yfpnzmnjx.cloudfront.net/ze_loader_libs_1.28.tar.gz",
-            "18c53a79a3aad7264410806f8277459f21485351870495996e3d7b2bf1f188fd",
+            "https://d3q76yfpnzmnjx.cloudfront.net/ze_loader_libs_1.36_u22.04.tar.gz",
+            "0db6309dec536996fba69e868c2155426179aedabcaccaeab10c1bd89e4c91bf",
             "",
         ],
         "ubuntu_24.04_2026.1": [
-            "https://d3q76yfpnzmnjx.cloudfront.net/ze_loader_libs_1.28.tar.gz",
-            "18c53a79a3aad7264410806f8277459f21485351870495996e3d7b2bf1f188fd",
+            "https://d3q76yfpnzmnjx.cloudfront.net/ze_loader_libs_1.36_u22.04.tar.gz",
+            "0db6309dec536996fba69e868c2155426179aedabcaccaeab10c1bd89e4c91bf",
             "",
         ],
         "ubuntu_24.04_2026.2": [
-            "https://d3q76yfpnzmnjx.cloudfront.net/ze_loader_libs_1.28.tar.gz",
-            "18c53a79a3aad7264410806f8277459f21485351870495996e3d7b2bf1f188fd",
+            "https://d3q76yfpnzmnjx.cloudfront.net/ze_loader_libs_1.36_u22.04.tar.gz",
+            "0db6309dec536996fba69e868c2155426179aedabcaccaeab10c1bd89e4c91bf",
             "",
         ],
     },
