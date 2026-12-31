@@ -68,7 +68,6 @@ def python_register_toolchain(name = "python", python_version = None, **kwargs):
 
         python_register_toolchains(
             name = get_toolchain_name_per_python_version(name),
-            base_url = "",
             ignore_root_user_error = True,
             python_version = tool_version,
             # NOTE: @rules_python//python/config_settings:py_freethreaded=yes/no
