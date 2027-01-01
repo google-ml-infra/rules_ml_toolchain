@@ -125,6 +125,7 @@ config_setting(
 bool_flag(
     name = "enable_hermetic_cc",
     build_setting_default = True,
+    scope = "universal",
 )
 
 config_setting(
@@ -149,6 +150,7 @@ config_setting(
 string_flag(
     name = "stdlib",
     build_setting_default = "libstdc++",
+    scope = "universal",
 )
 
 config_setting(
@@ -161,6 +163,7 @@ config_setting(
 bool_flag(
     name = "static_libcxx",
     build_setting_default = True,
+    scope = "universal",
 )
 
 config_setting(
