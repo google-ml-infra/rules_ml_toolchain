@@ -117,3 +117,13 @@ jobs:
             --test_output=errors \
             //cc/tests/cpu:hello_world_test \
             //cc/libcxx/tests:runtime_test
+
+      # Bazel 10 enables this option by default. Without it, flags always reach the exec configuration.
+      - name: "Toolchain flags in the exec configuration | Testing..."
+        run: |
+          bazel test --config=bzlmod \
+            --incompatible_exclude_starlark_flags_from_exec_config \
+            --color=yes \
+            --verbose_failures \
+            --test_output=errors \
+            //common/tests:all
